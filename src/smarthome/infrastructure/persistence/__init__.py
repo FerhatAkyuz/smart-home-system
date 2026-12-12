@@ -1,0 +1,1 @@
+"""Kalıcılık adaptörleri (Repository deseni)."""
