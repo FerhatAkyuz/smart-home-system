@@ -20,6 +20,7 @@ STATUS_BY_ERROR: list[tuple[type[ex.SmartHomeError], int]] = [
     (ex.InvalidTransitionError, 409),
     (ex.NothingToUndoError, 409),
     (ex.NothingToRedoError, 409),
+    (ex.UndoConflictError, 409),
     (ex.InvalidAttributeError, 422),
     (ex.ReadOnlyAttributeError, 422),
     (ex.InvalidValueError, 422),

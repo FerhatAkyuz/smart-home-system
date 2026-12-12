@@ -85,6 +85,8 @@ class TestFacadeScenarios:
         assert c.devices.get("light-banyo").get("power")
         h = admin.command_history()
         assert h["can_undo"] and not h["can_redo"]
+        guest = as_user(c, "guest-token")
+        assert guest.command_history()["can_undo"] is False  # kullanıcıya özel
 
     def test_rooms_and_tree(self, c):
         admin = as_user(c, "admin-token")

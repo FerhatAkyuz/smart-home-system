@@ -35,6 +35,12 @@ class CommandDecorator(Command):
     def undoable(self) -> bool:
         return self._inner.undoable
 
+    def check_undo(self) -> None:
+        self._inner.check_undo()
+
+    def snapshot(self) -> None:
+        self._inner.snapshot()
+
 
 class LoggingCommand(CommandDecorator):
     def __init__(self, inner: Command, sink: Callable[[str], None] | None = None) -> None:

@@ -92,8 +92,14 @@ def test_undo_redo_and_history(client):
     assert client.get("/api/devices/light-cocuk", headers=MEMBER).json()["state"]["power"] is False
     assert client.post("/api/history/redo", headers=MEMBER).status_code == 200
     assert client.post("/api/history/redo", headers=MEMBER).status_code == 409
+    assert client.post("/api/history/undo", headers=GUEST).status_code == 409  # başkasının işlemi
+    client.post("/api/devices/light-cocuk/control", json={"attribute": "brightness", "value": 30}, headers=MEMBER)
+    client.post("/api/devices/light-cocuk/control", json={"attribute": "brightness", "value": 60}, headers=ADMIN)
+    conflict = client.post("/api/history/undo", headers=MEMBER)
+    assert conflict.status_code == 409 and conflict.json()["error"]["code"] == "UNDO_CONFLICT"
     h = client.get("/api/history", headers=MEMBER).json()
-    assert h["items"][0]["actor"] == "Aile Üyesi"
+    assert {i["actor"] for i in h["items"]} >= {"Aile Üyesi", "Ferhat"}
+    assert h["can_undo"] is True  # üyenin kendi yığını hâlâ dolu (çakışma yığını bozmadı)
     assert client.get("/api/events?limit=5&topic=device", headers=MEMBER).json()
 
 

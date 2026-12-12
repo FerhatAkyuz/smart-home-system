@@ -1,15 +1,22 @@
 """Command deseninin çekirdeği: soyut komut ve çağırıcı (Invoker).
 
-``CommandInvoker`` çalıştırılan komutları bir geçmiş yığınında tutar ve
-**undo/redo** sağlar. Kullanıcının "son işlemi geri al" demesi, sahne
-aktivasyonunun tek tıkla geri alınması gibi özellikler buradan gelir.
+``CommandInvoker`` çalıştırılan komutları **kullanıcı başına** ayrı bir
+geçmiş yığınında tutar ve undo/redo sağlar:
+
+* Misafirin "geri al" demesi yöneticinin son işlemini geri almaz; herkes
+  yalnızca kendi işlemlerini geri alır.
+* Geri almadan önce ``Command.check_undo()`` çağrılır. Komutun yazdığı
+  değer bu arada başka biri (kullanıcı, kural, sensör) tarafından
+  değiştirildiyse ``UndoConflictError`` fırlatılır; böylece geri alma,
+  başkasının daha yeni değişikliğini sessizce ezmez.
+* Tüm işlemler ortak bir denetim (audit) kaydında da tutulur.
 """
 
 from __future__ import annotations
 
 import threading
 from abc import ABC, abstractmethod
-from collections import deque
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -31,6 +38,12 @@ class Command(ABC):
     def undoable(self) -> bool:
         return True
 
+    def check_undo(self) -> None:
+        """Geri alma güvenli değilse ``UndoConflictError`` fırlatır (varsayılan: her zaman güvenli)."""
+
+    def snapshot(self) -> None:
+        """Komutun bıraktığı son durumu kaydeder (çakışma tespiti için)."""
+
 
 @dataclass
 class CommandRecord:
@@ -43,10 +56,14 @@ class CommandRecord:
         return dict(self.__dict__)
 
 
+Entry = tuple[Command, CommandRecord]
+
+
 class CommandInvoker:
     def __init__(self, max_history: int = 100) -> None:
-        self._undo_stack: deque[tuple[Command, CommandRecord]] = deque(maxlen=max_history)
-        self._redo_stack: list[tuple[Command, CommandRecord]] = []
+        self._max_history = max_history
+        self._undo: dict[str, deque[Entry]] = defaultdict(lambda: deque(maxlen=max_history))
+        self._redo: dict[str, list[Entry]] = defaultdict(list)
         self._audit: deque[CommandRecord] = deque(maxlen=max_history * 5)
         self._lock = threading.RLock()
 
@@ -56,41 +73,53 @@ class CommandInvoker:
             record = CommandRecord(description=command.description, actor=actor)
             self._audit.append(record)
             if command.undoable:
-                self._undo_stack.append((command, record))
-                self._redo_stack.clear()
+                self._undo[actor].append((command, record))
+                self._redo[actor].clear()
             return record
 
     def undo(self, actor: str = "system") -> CommandRecord:
         with self._lock:
-            if not self._undo_stack:
-                raise NothingToUndoError("Geri alınacak işlem yok")
-            command, record = self._undo_stack.pop()
+            stack = self._undo[actor]
+            if not stack:
+                raise NothingToUndoError("Geri alınacak işleminiz yok")
+            command, record = stack[-1]
+            command.check_undo()  # çakışma varsa yığın bozulmadan hata fırlar
+            stack.pop()
             command.undo()
             record.undone = True
-            self._redo_stack.append((command, record))
-            undo_record = CommandRecord(description=f"GERİ AL: {command.description}", actor=actor)
-            self._audit.append(undo_record)
-            return undo_record
+            self._redo[actor].append((command, record))
+            return self._log(f"GERİ AL: {command.description}", actor)
 
     def redo(self, actor: str = "system") -> CommandRecord:
         with self._lock:
-            if not self._redo_stack:
-                raise NothingToRedoError("Yinelenecek işlem yok")
-            command, record = self._redo_stack.pop()
+            stack = self._redo[actor]
+            if not stack:
+                raise NothingToRedoError("Yinelenecek işleminiz yok")
+            command, record = stack.pop()
             command.execute()
             record.undone = False
-            self._undo_stack.append((command, record))
-            redo_record = CommandRecord(description=f"YİNELE: {command.description}", actor=actor)
-            self._audit.append(redo_record)
-            return redo_record
+            self._undo[actor].append((command, record))
+            return self._log(f"YİNELE: {command.description}", actor)
 
-    @property
-    def can_undo(self) -> bool:
-        return bool(self._undo_stack)
+    def discard(self, actor: str) -> int:
+        """Bir kullanıcının geri alma geçmişini temizler (ör. çakışmadan sonra)."""
+        with self._lock:
+            count = len(self._undo[actor])
+            self._undo[actor].clear()
+            self._redo[actor].clear()
+            return count
 
-    @property
-    def can_redo(self) -> bool:
-        return bool(self._redo_stack)
+    def _log(self, description: str, actor: str) -> CommandRecord:
+        record = CommandRecord(description=description, actor=actor)
+        self._audit.append(record)
+        return record
 
-    def history(self, limit: int = 50) -> list[dict]:
-        return [r.to_dict() for r in list(self._audit)[-limit:]][::-1]
+    def can_undo(self, actor: str = "system") -> bool:
+        return bool(self._undo.get(actor))
+
+    def can_redo(self, actor: str = "system") -> bool:
+        return bool(self._redo.get(actor))
+
+    def history(self, limit: int = 50, actor: str | None = None) -> list[dict]:
+        items = [r for r in self._audit if actor is None or r.actor == actor]
+        return [r.to_dict() for r in items[-limit:]][::-1]

@@ -19,6 +19,7 @@ from smarthome.domain.exceptions import (
     NothingToRedoError,
     NothingToUndoError,
     RoomNotFoundError,
+    UndoConflictError,
 )
 
 
@@ -119,15 +120,15 @@ class TestCommands:
         inv = CommandInvoker()
         inv.execute(turn_on(env.devices, "light-salon"), actor="ferhat")
         assert env.devices.get("light-salon").get("power") is True
-        inv.undo()
+        inv.undo("ferhat")
         assert env.devices.get("light-salon").get("power") is False
-        inv.redo()
+        inv.redo("ferhat")
         assert env.devices.get("light-salon").get("power") is True
         assert inv.history()[0]["description"].startswith("YİNELE")
 
     def test_empty_stacks(self):
         inv = CommandInvoker()
-        assert not inv.can_undo and not inv.can_redo
+        assert not inv.can_undo() and not inv.can_redo()
         with pytest.raises(NothingToUndoError):
             inv.undo()
         with pytest.raises(NothingToRedoError):
@@ -138,7 +139,7 @@ class TestCommands:
         inv.execute(turn_on(env.devices, "light-salon"))
         inv.undo()
         inv.execute(turn_on(env.devices, "light-mutfak"))
-        assert not inv.can_redo
+        assert not inv.can_redo()
 
     def test_undo_restores_exact_previous_value(self, env):
         inv = CommandInvoker()
@@ -169,6 +170,42 @@ class TestCommands:
         macro.undo()
         assert env.devices.get("light-salon").get("power") is False
         assert "3 işlem" in macro.description and len(macro.commands) == 3
+
+    def test_undo_is_per_user(self, env):
+        inv = CommandInvoker()
+        inv.execute(turn_on(env.devices, "light-salon"), actor="admin")
+        with pytest.raises(NothingToUndoError):
+            inv.undo("misafir")  # misafir yöneticinin işlemini geri alamaz
+        inv.execute(turn_on(env.devices, "light-mutfak"), actor="misafir")
+        inv.undo("misafir")
+        assert env.devices.get("light-salon").get("power") is True
+        assert env.devices.get("light-mutfak").get("power") is False
+        assert inv.can_undo("admin") and not inv.can_undo("misafir") and inv.can_redo("misafir")
+        assert [h["actor"] for h in inv.history(actor="admin")] == ["admin"]
+
+    def test_undo_conflict_is_detected(self, env):
+        inv = CommandInvoker()
+        inv.execute(SetAttributeCommand(env.devices, "light-salon", "brightness", 30), actor="a")
+        env.devices.set_attribute("light-salon", "brightness", 90)  # başkası / bir kural değiştirdi
+        with pytest.raises(UndoConflictError):
+            inv.undo("a")
+        assert env.devices.get("light-salon").get("brightness") == 90  # ezilmedi
+        assert inv.can_undo("a")  # yığın bozulmadı
+        assert inv.discard("a") == 1 and not inv.can_undo("a")
+
+    def test_macro_conflict_and_side_effect_snapshot(self, env):
+        inv = CommandInvoker()
+        # Aynı makroda power=False sonra brightness=80 → Light kancası ışığı yeniden açar.
+        macro = MacroCommand("yan etki", [
+            SetAttributeCommand(env.devices, "light-salon", "power", False),
+            SetAttributeCommand(env.devices, "light-salon", "brightness", 80),
+        ])
+        inv.execute(macro, actor="a")
+        inv.undo("a")  # kendi yan etkisi çakışma sayılmaz
+        inv.redo("a")
+        env.devices.set_attribute("light-salon", "brightness", 10)
+        with pytest.raises(UndoConflictError):
+            inv.undo("a")
 
     def test_logging_decorator(self, env):
         lines = []

@@ -123,8 +123,9 @@ class SmartHomeFacade:
     def redo(self, actor: str = "system") -> dict:
         return self._invoker.redo(actor).to_dict()
 
-    def command_history(self, limit: int = 50) -> dict:
-        return {"can_undo": self._invoker.can_undo, "can_redo": self._invoker.can_redo,
+    def command_history(self, limit: int = 50, actor: str = "system") -> dict:
+        """Ortak denetim kaydı + çağıran kullanıcının kendi undo/redo durumu."""
+        return {"can_undo": self._invoker.can_undo(actor), "can_redo": self._invoker.can_redo(actor),
                 "items": self._invoker.history(limit)}
 
     def recent_events(self, limit: int = 50, topic_prefix: str | None = None) -> list[dict]:

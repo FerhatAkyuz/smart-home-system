@@ -79,6 +79,12 @@ class NothingToRedoError(SmartHomeError):
     code = "NOTHING_TO_REDO"
 
 
+class UndoConflictError(SmartHomeError):
+    """Geri alınmak istenen değer bu arada başka biri tarafından değiştirilmiş."""
+
+    code = "UNDO_CONFLICT"
+
+
 class RuleNotFoundError(SmartHomeError):
     code = "RULE_NOT_FOUND"
 

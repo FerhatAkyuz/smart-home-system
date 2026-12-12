@@ -6,6 +6,7 @@ from typing import Any, Sequence
 
 from smarthome.application.commands.base import Command
 from smarthome.application.devices import DeviceService
+from smarthome.domain.exceptions import UndoConflictError
 
 _UNSET = object()
 
@@ -19,9 +20,24 @@ class SetAttributeCommand(Command):
         self.attribute = attribute
         self.value = value
         self._previous: Any = _UNSET
+        self._applied: Any = _UNSET
 
     def execute(self) -> None:
         self._previous = self._devices.set_attribute(self.device_id, self.attribute, self.value)
+        self.snapshot()
+
+    def snapshot(self) -> None:
+        self._applied = self._devices.get(self.device_id).get(self.attribute)
+
+    def check_undo(self) -> None:
+        if self._applied is _UNSET:
+            return
+        current = self._devices.get(self.device_id).get(self.attribute)
+        if current != self._applied:
+            raise UndoConflictError(
+                f"{self.device_id}.{self.attribute} bu arada değişti ({self._applied!r} → {current!r}); "
+                "geri alma başkasının değişikliğini ezeceği için iptal edildi"
+            )
 
     def undo(self) -> None:
         if self._previous is _UNSET:
@@ -76,6 +92,16 @@ class MacroCommand(Command):
                     done.undo()
                 self._executed = []
                 raise
+        for done in self._executed:  # yan etkiler dahil son durumu kaydet
+            done.snapshot()
+
+    def check_undo(self) -> None:
+        for command in self._executed:
+            command.check_undo()
+
+    def snapshot(self) -> None:
+        for command in self._executed:
+            command.snapshot()
 
     def undo(self) -> None:
         for command in reversed(self._executed):

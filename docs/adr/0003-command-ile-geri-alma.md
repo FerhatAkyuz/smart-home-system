@@ -29,5 +29,15 @@ Otomasyon kurallarının `set` eylemleri undo yığınına **eklenmez**
 
 * ✅ Geri alma hassastır (yalnızca kullanıcının değiştirdiği öznitelik).
 * ✅ Decorator'larla loglama/yeniden deneme eklenebilir.
-* ⚠️ Geri alma "son bilinen değere" döner; arada başka biri aynı
-  özniteliği değiştirdiyse onun değişikliği ezilir (kabul edilen ödünleşim).
+* ~~⚠️ Geri alma "son bilinen değere" döner; arada başka biri aynı
+  özniteliği değiştirdiyse onun değişikliği ezilir.~~ → **v1.1'de çözüldü:**
+
+## Güncelleme (v1.1) — Kullanıcı bazlı geçmiş ve çakışma tespiti
+
+* Her kullanıcının **ayrı** undo/redo yığını vardır; misafir, yöneticinin
+  işlemini geri alamaz.
+* Komut, çalıştıktan sonra bıraktığı değeri kaydeder (`snapshot`). Geri
+  almadan önce `check_undo()` mevcut değeri karşılaştırır; farklıysa
+  `UndoConflictError` (HTTP 409) fırlatılır ve yığın bozulmaz.
+* Makro komutlar, alt komutların yan etkilerini (ör. parlaklık > 0 → ışık
+  açılır) dahil ederek son durumu kaydeder; kendi yan etkisi çakışma sayılmaz.
