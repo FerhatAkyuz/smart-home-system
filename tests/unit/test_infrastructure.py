@@ -159,7 +159,7 @@ class TestSimulator:
         assert c.devices.get("temp-salon").get("temperature") > before
         assert c.devices.get("thermo-salon").get("current_temperature") == c.devices.get("temp-salon").get("temperature")
         assert [t.hhmm for t in ticks] == ["21:59", "22:00"]
-        assert len(c.energy.history()) == 6
+        assert len(c.energy.history()) == 1  # örnekleme artık kalp atışında (5 sn'de bir)
         assert c.devices.get("plug-tv").get("load_watts") > 0
 
     def test_offline_devices_are_skipped(self):
@@ -167,6 +167,7 @@ class TestSimulator:
         for d in c.devices.list():
             c.devices.set_online(d.id, False)
         c.simulator.tick()  # hata fırlatmamalı
+        c.tick()
         assert c.energy.history()[-1]["watts"] == 0.0
 
     def test_battery_drain(self):

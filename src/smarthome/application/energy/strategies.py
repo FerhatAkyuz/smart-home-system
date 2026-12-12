@@ -14,6 +14,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from smarthome.application.commands import Command, CommandInvoker, MacroCommand, SetAttributeCommand
 from smarthome.application.devices import DeviceService
@@ -21,6 +22,9 @@ from smarthome.application.event_bus import EventBus
 from smarthome.domain.devices.base import Device, DeviceType
 from smarthome.domain.events import EnergyModeChanged
 from smarthome.domain.exceptions import InvalidValueError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from smarthome.application.energy.meter import EnergyMeter
 
 
 class EnergyStrategy(ABC):
@@ -116,7 +120,9 @@ class EnergyManager:
         bus: EventBus,
         tariff_per_kwh: float = 2.6,
         history_size: int = 360,
+        meter: "EnergyMeter | None" = None,
     ) -> None:
+        self.meter = meter
         self._devices = devices
         self._invoker = invoker
         self._bus = bus
@@ -164,7 +170,22 @@ class EnergyManager:
             by_type[d.type.value] += w
         daily_kwh = total * 24 / 1000
         top = sorted(devices, key=lambda d: d.power_consumption_watts(), reverse=True)[:5]
+        measured = None
+        if self.meter is not None:
+            today = self.meter.today_kwh()
+            projected = self.meter.projected_daily_kwh()
+            measured = {
+                "today_kwh": round(today, 4),
+                "today_cost": round(today * self.tariff_per_kwh, 2),
+                "total_kwh": round(self.meter.total_kwh(), 4),
+                "projected_daily_kwh": round(projected, 3) if projected is not None else None,
+                "projected_daily_cost": round(projected * self.tariff_per_kwh, 2) if projected is not None else None,
+                "by_device": self.meter.device_kwh(top=8),
+            }
+            if projected is not None:  # ölçüme dayalı tahmin, anlık güç × 24'ten daha doğrudur
+                daily_kwh = projected
         return {
+            "measured": measured,
             "mode": self._current,
             "total_watts": total,
             "estimated_daily_kwh": round(daily_kwh, 3),

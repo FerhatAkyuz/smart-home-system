@@ -159,8 +159,9 @@ def test_energy_endpoints(client):
     assert client.post("/api/energy/mode", json={"mode": "x"}, headers=GUEST).status_code == 422
     report = client.get("/api/energy/report", headers=GUEST).json()
     assert report["mode"] == "night" and "by_room" in report
-    client.container.simulator.tick()
-    assert len(client.get("/api/energy/history", headers=GUEST).json()) == 1
+    client.container.tick()
+    assert len(client.get("/api/energy/history", headers=GUEST).json()) >= 1
+    assert "today_kwh" in report["measured"]
 
 
 def test_security_flow(client):

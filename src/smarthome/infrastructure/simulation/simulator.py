@@ -6,7 +6,6 @@ Gerçek donanım olmadan sistemi canlı göstermek için her *tick*'te:
   yükselir, soğutuyorsa düşer, kapalıysa dış ortama doğru kayar),
 * Hareket ve kapı/pencere sensörlerine rastgele olay üretir,
 * Açık prizlerin yükünü dalgalandırır, kilit pillerini yavaşça tüketir,
-* Enerji tüketiminden örnek alır (grafik için).
 
 Simülatör de yalnızca ``DeviceService`` portunu kullanır; yani gerçek bir
 MQTT/Zigbee köprüsüyle yer değiştirebilir.
@@ -21,7 +20,6 @@ from datetime import datetime
 from typing import Callable
 
 from smarthome.application.devices import DeviceService
-from smarthome.application.energy import EnergyManager
 from smarthome.application.event_bus import EventBus
 from smarthome.domain.devices import (
     ContactSensor,
@@ -43,7 +41,6 @@ class HomeSimulator:
     def __init__(
         self,
         devices: DeviceService,
-        energy: EnergyManager,
         bus: EventBus,
         seed: int | None = None,
         clock: Callable[[], datetime] = datetime.now,
@@ -51,7 +48,6 @@ class HomeSimulator:
         contact_probability: float = 0.01,
     ) -> None:
         self._devices = devices
-        self._energy = energy
         self._bus = bus
         self._rng = random.Random(seed)
         self._clock = clock
@@ -68,7 +64,6 @@ class HomeSimulator:
                 step()
             except SmartHomeError as exc:  # çevrimdışı cihaz vb. simülasyonu durdurmasın
                 logger.debug("Simülasyon adımı atlandı: %s", exc)
-        self._energy.sample()
 
     def _online(self, cls: type) -> list:
         return [d for d in self._devices.list() if isinstance(d, cls) and d.online]

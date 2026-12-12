@@ -344,24 +344,29 @@ async function renderEnergy() {
   state.powerHistory = history.map((p) => p.watts);
   $("#energy-modes").innerHTML = modes.map((m) => `
     <button class="mode ${m.active ? "active" : ""}" data-mode="${m.key}"><b>${esc(m.label)}</b><small>${esc(m.description)}</small></button>`).join("");
+  const m = report.measured || {};
+  const fmt = (n, d = 3) => n == null ? "–" : Number(n).toLocaleString("tr-TR", { maximumFractionDigits: d });
   $("#energy-stats").innerHTML = [
-    ["Anlık", `${report.total_watts.toLocaleString("tr-TR")} W`],
-    ["Günlük Tahmin", `${report.estimated_daily_kwh} kWh`],
-    ["Günlük Maliyet", `₺${report.estimated_daily_cost}`],
-    ["Aylık Maliyet", `₺${report.estimated_monthly_cost.toLocaleString("tr-TR")}`],
-    ["Tarife", `₺${report.tariff_per_kwh}/kWh`],
+    ["Anlık Güç", `${fmt(report.total_watts, 1)} W`],
+    ["Bugün (ölçülen)", `${fmt(m.today_kwh)} kWh`],
+    ["Bugünkü Maliyet", `₺${fmt(m.today_cost, 2)}`],
+    ["Gün Sonu Tahmini", `${fmt(report.estimated_daily_kwh, 2)} kWh · ₺${fmt(report.estimated_daily_cost, 2)}`],
+    ["Aylık Tahmin", `₺${fmt(report.estimated_monthly_cost, 0)}`],
+    ["Toplam Sayaç", `${fmt(m.total_kwh)} kWh`],
   ].map(([k, v]) => `<div class="stat"><small>${k}</small><b>${v}</b></div>`).join("");
   const roomName = (id) => state.rooms.find((r) => r.id === id)?.name || id;
   $("#energy-rooms").innerHTML = bars(Object.entries(report.by_room).map(([k, v]) => [roomName(k), v]));
-  $("#energy-top").innerHTML = bars(report.top_consumers.map((c) => [c.name, c.watts]));
+  $("#energy-top").innerHTML = m.by_device?.length
+    ? bars(m.by_device.map((c) => [c.name, c.today_kwh]), "kWh")
+    : bars(report.top_consumers.map((c) => [c.name, c.watts]));
   drawChart($("#energy-chart"), state.powerHistory);
 }
 
-function bars(items) {
+function bars(items, unit = "W") {
   const max = Math.max(1, ...items.map(([, v]) => v));
   return items.map(([label, v]) => `<div class="bar"><span>${esc(label)}</span>
     <div class="track"><div class="fill" style="width:${(v / max) * 100}%"></div></div>
-    <span class="num">${v.toLocaleString("tr-TR")} W</span></div>`).join("");
+    <span class="num">${v.toLocaleString("tr-TR", { maximumFractionDigits: 3 })} ${unit}</span></div>`).join("");
 }
 
 function drawChart(canvas, values) {

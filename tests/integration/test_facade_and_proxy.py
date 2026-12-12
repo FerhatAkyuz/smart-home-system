@@ -157,7 +157,7 @@ class TestFacadeScenarios:
         assert [m for m in admin.energy_modes() if m["active"]][0]["key"] == "away"
         dash = admin.dashboard()
         assert dash["lights_on"] == 0 and dash["device_count"] == 24 and dash["active_rules"] == 6
-        c.simulator.tick()
+        c.tick()
         assert admin.energy_history()
         assert admin.recent_events(5)
 

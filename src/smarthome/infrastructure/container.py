@@ -19,6 +19,7 @@ from smarthome.application.automation import ActionExecutor, RuleEngine, RuleSer
 from smarthome.application.commands import CommandInvoker
 from smarthome.application.devices import DeviceService, RoomService
 from smarthome.application.energy import EnergyManager
+from smarthome.application.energy.meter import EnergyMeter
 from smarthome.application.event_bus import EventBus
 from smarthome.application.event_log import EventLog
 from smarthome.application.facade import SmartHomeFacade
@@ -72,8 +73,12 @@ class Container:
 
     def tick(self) -> None:
         """Kalp atışı: simülasyondan bağımsız olarak her saniye çağrılır."""
+        self._beats = getattr(self, "_beats", 0) + 1
         self.scheduler.tick()
         self.security.tick()
+        self.energy.meter.update()
+        if self._beats % 5 == 1:  # grafik için 5 sn'de bir örnek
+            self.energy.sample()
 
 
 def build_container(
@@ -110,7 +115,8 @@ def build_container(
     scheduler = Scheduler(bus, clock=clock)
     event_log = EventLog(bus)
     scenes = SceneService(store, devices, invoker, bus)
-    energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh)
+    meter = EnergyMeter(devices, store, clock=clock)
+    energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh, meter=meter)
     security = SecurityService(SecuritySystem(pin=settings.security_pin,
                                               exit_delay_seconds=settings.exit_delay_seconds,
                                               entry_delay_seconds=settings.entry_delay_seconds,
@@ -142,7 +148,7 @@ def build_container(
 
     facade = SmartHomeFacade(settings.home_name, devices, rooms, factory, invoker, scenes, rules, engine,
                              energy, security, notifications, user_repo, event_log, scheduler)
-    simulator = HomeSimulator(devices, energy, bus, seed=simulator_seed, clock=clock)
+    simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
     container = Container(settings, bus, factory, device_repo, room_repo, user_repo, store, devices, rooms,
                           invoker, scenes, rules, engine, energy, security, notifications, event_log, facade,
