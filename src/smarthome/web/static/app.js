@@ -412,6 +412,8 @@ async function renderSecurity() {
     ? ` · ${s.seconds_remaining} sn${s.mode === "arming" ? ` sonra ${s.target_mode === "armed_home" ? "evde" : "dışarıda"} kurulacak` : " içinde PIN girin"}` : "";
   $("#security-mode").textContent = label + countdown + (s.locked_out ? " · KİLİTLİ" : "");
   $("#security-reason").textContent = s.last_alarm_reason || "";
+  $("#security-help").textContent =
+    `Demo PIN: 1234 · Çıkış gecikmesi ${s.exit_delay_seconds} sn · Giriş gecikmesi ${s.entry_delay_seconds} sn`;
   $$("#state-machine div").forEach((d) => d.classList.toggle("current", d.dataset.state === s.mode));
   renderSecurityBadge(s);
 }

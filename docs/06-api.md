@@ -47,7 +47,7 @@ scrape_configs:
 | 423 | `SECURITY_LOCKED_OUT` |
 | 429 | `RATE_LIMITED` — 60 sn içinde 10 hatalı anahtar denemesi; `Retry-After` başlığı döner |
 
-## Uç Noktalar (48)
+## Uç Noktalar (53)
 
 ### Cihazlar & Odalar
 | Metot | Yol | Açıklama | Yetki |

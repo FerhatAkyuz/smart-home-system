@@ -3,10 +3,10 @@
 ## 5.1 Strateji — Test Piramidi
 
 ```
-                ▲   Uçtan uca (API + WebSocket)        12 test   tests/integration/test_api.py
-               ▲▲▲  Entegrasyon (Facade + Proxy + tüm   15 test   tests/integration/test_facade_and_proxy.py
-              ▲▲▲▲▲      alt sistemler gerçek nesnelerle)
-            ▲▲▲▲▲▲▲▲ Birim (domain + uygulama + altyapı) 118 test  tests/unit/*
+                ▲   Uçtan uca + entegrasyon (HTTP, WS,     37 test   tests/integration/
+               ▲▲▲  güvenlik, metrikler, Facade+Proxy)
+              ▲▲▲▲▲ Mimari uygunluk (AST)                   9 test   tests/architecture/
+            ▲▲▲▲▲▲▲▲ Birim (domain + uygulama + altyapı) 161 test   tests/unit/
 ```
 
 * **Birim testleri** framework başlatmaz; domain ve uygulama katmanı bellek
@@ -34,9 +34,11 @@ pytest tests/unit/test_devices.py -k thermostat -v
 |---|---|
 | domain | %99 |
 | application | %99 |
-| infrastructure | %96 |
-| api | %97 |
-| **Toplam** | **%98** (145 test, < 2 sn) |
+| infrastructure | %97 |
+| api | %98 |
+| **Toplam** | **%98** (207 test, ~2 sn) |
+
+Ek kalite kapıları (CI): `ruff check`, `ruff format --check`, `mypy` (hatasız).
 
 ## 5.4 Test Senaryoları (seçme)
 
@@ -63,9 +65,18 @@ pytest tests/unit/test_devices.py -k thermostat -v
 | T-19 | Termostat hedef etrafında salınım | Ölü bant içinde çalışmaz | `test_hysteresis_prevents_flapping` |
 | T-20 | WebSocket'e bağlı istemci varken cihaz değişir | Olay anında iletilir | `test_websocket_streams_events` |
 | T-21 | Kullanıcı tanımlı enerji stratejisi kaydedilir | Kod değişmeden çalışır (OCP) | `test_custom_strategy_open_closed` |
+| T-22 | Misafir "geri al" der, son işlem yöneticinin | 409, yöneticinin işlemi korunur | `test_undo_is_per_user` |
+| T-23 | Geri alınacak değer bu arada değişmiş | `UNDO_CONFLICT`, yığın bozulmaz | `test_undo_conflict_is_detected` |
+| T-24 | Dışarıda kurulu, kapı açılır, 10 sn içinde PIN | Alarm çalmaz | `test_entry_delay_disarm_in_time_prevents_alarm` |
+| T-25 | Girişte hareket, 100 sn sonra yine hareket | Kapatma zamanlayıcısı sıfırlanır | `test_motion_light_turns_off_after_inactivity_and_retrigger_extends` |
+| T-26 | A→B→A tetikleyen iki kural | 422, döngü zinciri mesajda | `test_two_rule_cycle_is_rejected` |
+| T-27 | 1000 W yük 1 saat | 1.0 kWh ölçülür | `test_integrates_power_over_time` |
+| T-28 | 10 hatalı anahtar denemesi | 429 + Retry-After | `test_brute_force_gets_429_with_retry_after` |
+| T-29 | v1.0 düz metin anahtarlı SQLite açılır | Otomatik hash göçü | `test_sqlite_v1_plaintext_tokens_are_migrated` |
+| T-30 | application'a `import sqlite3` eklenir | Mimari testi CI'ı kırar | `test_application_depends_only_on_domain` |
 
 ## 5.5 Sürekli Entegrasyon
 
-Her `push` ve `pull request`'te GitHub Actions; Python 3.11, 3.12 ve 3.13
-üzerinde testleri ve kapsama raporunu çalıştırır
+Her `push` ve `pull request`'te GitHub Actions; önce lint işi (ruff, mypy),
+sonra Python 3.11, 3.12 ve 3.13 üzerinde testleri ve kapsama raporunu çalıştırır
 (`.github/workflows/ci.yml`).

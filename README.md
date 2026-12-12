@@ -1,11 +1,13 @@
 # 🏠 Akıllı Ev Otomasyon Sistemi
 
 > **Yazılım Tasarımı ve Mimarisi** dersi dönem projesi
-> Hexagonal mimari · 17 GoF deseni · SOLID · 145 test · %98 kapsama · canlı web paneli
+> Hexagonal mimari · 17 GoF deseni · SOLID · 207 test · %98 kapsama · ruff + mypy · canlı web paneli
 
 [![CI](https://github.com/FerhatAkyuz/smart-home-system/actions/workflows/ci.yml/badge.svg)](https://github.com/FerhatAkyuz/smart-home-system/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13-blue)
 ![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)
+![Tests](https://img.shields.io/badge/tests-207-brightgreen)
+![Lint](https://img.shields.io/badge/lint-ruff%20%2B%20mypy-261230)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 Bir evdeki ışık, termostat, kapı kilidi, priz, kamera, panjur ve
@@ -21,6 +23,7 @@ birlikte gelir; kurduğunuz anda ev "yaşamaya" başlar.
 ## İçindekiler
 
 - [Özellikler](#-özellikler)
+- [v1.1: Kendini Eleştiren Sürüm](#-v11-kendini-eleştiren-sürüm)
 - [Hızlı Başlangıç](#-hızlı-başlangıç)
 - [Mimari](#-mimari)
 - [Tasarım Desenleri](#-tasarım-desenleri)
@@ -38,16 +41,39 @@ birlikte gelir; kurduğunuz anda ev "yaşamaya" başlar.
 | 💡 **Cihazlar** | 10 cihaz tipi: ışık (parlaklık/renk), termostat (histerezisli), kapı kilidi, akıllı priz (güç ölçümü), kamera, panjur + hareket/sıcaklık/duman/kapı-pencere sensörleri |
 | 🏭 **Satıcı entegrasyonu** | Farklı protokollü "Lumi" ampulleri ve Fahrenheit kullanan "ThermoCo" termostatları adaptörlerle sisteme uyarlanır |
 | 🏘️ **Ev topolojisi** | Ev → Kat → Oda → Cihaz ağacı; her seviyede toplam güç ve cihaz sayısı |
-| ↶ **Geri al / Yinele** | Her işlem (sahneler ve enerji modları dahil) tek tıkla geri alınabilir; kim-ne-zaman denetim kaydı |
+| ↶ **Geri al / Yinele** | Kullanıcıya özel geçmiş; sahneler ve enerji modları dahil tek tıkla geri alma; başkasının daha yeni değişikliğini ezmeyen çakışma tespiti |
 | 🎬 **Sahneler** | "İyi Geceler", "Film Gecesi"... Oluştur, kopyala, cihazların anlık durumundan yakala |
-| ⚙️ **Otomasyon** | JSON kural dili: *olay/saat tetikleyici → VE/VEYA/DEĞİL koşul ağacı → eylemler*, bekleme süresi, haftanın günü |
-| 🛡️ **Güvenlik** | Devre dışı / Evde / Dışarıda / Alarm durum makinesi, PIN (hash'li), 3 hatalı denemede kilitlenme, dumanda otomatik kapı açma |
-| ⚡ **Enerji** | Anlık güç, oda/cihaz bazlı tüketim, günlük/aylık ₺ maliyet tahmini, Konfor/Eko/Dışarıda/Gece modları |
+| ⚙️ **Otomasyon** | JSON kural dili: *olay/saat tetikleyici → VE/VEYA/DEĞİL koşul ağacı → eylemler*; gecikmeli eylemler ("2 dk hareket yoksa kapat"), kaydederken referans doğrulama ve **sonsuz döngü tespiti** |
+| 🛡️ **Güvenlik** | 6 durumlu alarm makinesi (çıkış/giriş gecikmeli), PIN (hash'li), 3 hatalı denemede kilitlenme, dumanda otomatik kapı açma; hash'li API anahtarları, hız sınırı, CSP |
+| ⚡ **Enerji** | Gerçek kWh sayacı (güç × zaman entegrali), cihaz bazlı tüketim, ölçüme dayalı ₺ maliyet tahmini, Konfor/Eko/Dışarıda/Gece modları |
 | 🔔 **Bildirimler** | Önem derecesine göre Uygulama → Push → E-posta → SMS yönlendirme, sessiz saatler |
 | 👥 **Yetkilendirme** | Yönetici / Aile Üyesi / Misafir rolleri (misafir kilidi açamaz, alarmı kapatamaz) |
-| 🌐 **API & Arayüz** | 48 uçlu REST API (Swagger), WebSocket ile canlı olay akışı, duyarlı Türkçe web paneli |
-| 💾 **Kalıcılık** | Bellek içi veya SQLite (tek parametre) |
+| 🌐 **API & Arayüz** | 53 uçlu REST API (Swagger), WebSocket ile canlı olay akışı, duyarlı Türkçe web paneli |
+| 💾 **Kalıcılık** | Bellek içi veya SQLite (tek parametre); kalıcı, filtrelenebilir olay geçmişi |
+| 📈 **Gözlemlenebilirlik** | Prometheus `/api/metrics`, `X-Request-ID`, istek süresi, erişim günlüğü |
 | 🐳 **Dağıtım** | Docker, docker-compose, GitHub Actions CI |
+
+---
+
+## 🔁 v1.1: Kendini Eleştiren Sürüm
+
+v1.0 bittikten sonra proje kendine *"nasıl daha iyi olur?"* diye soruldu ve
+bulunan 10 eksik giderildi. Her biri ayrı commit, test ve (gerekirse) ADR ile:
+
+| # | v1.0'daki sorun | v1.1 çözümü |
+|---|---|---|
+| 1 | Misafir, yöneticinin işlemini geri alabiliyordu | Kullanıcı bazlı undo + çakışma tespiti |
+| 2 | Alarm girişte anında çalıyordu | Çıkış/giriş gecikmesi (ARMING, PENDING) |
+| 3 | "Hareket yoksa kapat" yazılamıyordu | Zamanlayıcı + gecikmeli eylemler |
+| 4 | Hatalı/döngüsel kurallar kaydedilebiliyordu | Referans doğrulama + DFS döngü analizi |
+| 5 | Enerji maliyeti anlık güçle tahmin ediliyordu | Gerçek kWh sayacı |
+| 6 | Anahtarlar düz metin saklanıyordu | Hash'li anahtar, hız sınırı, CSP |
+| 7 | Olay geçmişi yeniden başlatınca kayboluyordu | EventStore portu + SQLite |
+| 8 | Mimari kurallar yalnızca belgedeydi | AST tabanlı mimari uygunluk testleri |
+| 9 | Statik analiz yoktu | ruff + mypy + pre-commit + CI |
+| 10 | Sistem izlenemiyordu | Prometheus metrikleri, istek kimliği |
+
+Ayrıntılar: [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
@@ -58,13 +84,17 @@ birlikte gelir; kurduğunuz anda ev "yaşamaya" başlar.
 ```bash
 git clone https://github.com/FerhatAkyuz/smart-home-system.git
 cd smart-home-system
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 
-smarthome                    # bellek içi, simülasyon açık
-smarthome --db data/home.db  # SQLite ile kalıcı
-smarthome --no-sim           # simülatör kapalı
+python -m smarthome                    # bellek içi, simülasyon açık
+python -m smarthome --db data/home.db  # SQLite ile kalıcı
+python -m smarthome --no-sim           # simülatör kapalı
 ```
+
+> **Windows notu:** `Activate.ps1` "running scripts is disabled" hatası verirse önce
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` çalıştırın. `smarthome` komutu
+> bulunamazsa `python -m smarthome` her zaman çalışır.
 
 ### Seçenek 2 — Docker
 
@@ -91,10 +121,12 @@ Ardından:
 
 1. **Geri alma:** Cihazlar'dan salon avizesinin parlaklığını değiştirin → sağ üstte **↶ Geri Al**.
 2. **Sahne:** Panel'de **🎬 Film Gecesi** → salon ışıkları %15'e iner, panjur kapanır, TV açılır. Geri Al ile hepsi tek adımda eski haline döner.
-3. **Alarm:** Güvenlik → PIN `1234` → **Dışarıda Kur** → **🚪 Ön kapı açıldı**. Alarm çalar, *Panik* sahnesi tüm ışıkları açar, kamera kayda başlar, SMS bildirimi gider.
+3. **Alarm:** Güvenlik → PIN `1234` → **Dışarıda Kur** → 30 sn çıkış geri sayımı → **🚪 Ön kapı açıldı** → 20 sn içinde PIN girmezseniz alarm çalar, *Panik* sahnesi tüm ışıkları açar, kamera kayda başlar, SMS bildirimi gider. (Demo için kısaltmak: `SMARTHOME_EXIT_DELAY=5 SMARTHOME_ENTRY_DELAY=10`)
 4. **Yangın:** **🔥 Mutfakta duman** → alarm (devre dışıyken bile) + tahliye için ön kapı kilidi otomatik açılır.
 5. **Yetki:** Misafir olarak giriş yapıp kapı kilidini açmayı deneyin → `403`.
-6. **Kural yaz:** Otomasyon → JSON editöründe örneği kaydedin; Olay Akışı'nda `automation.rule_fired` olaylarını izleyin.
+6. **Kural yaz:** Otomasyon → JSON editöründe örneği kaydedin; Olay Akışı'nda `automation.rule_fired` olaylarını izleyin. Bekleyen gecikmeli eylemler "Bekleyen Zamanlayıcılar" kartında geri sayar.
+7. **Döngü tespiti:** "A ışığı değişince B'yi aç" ve "B değişince A'yı aç" kurallarını kaydetmeyi deneyin → `422: Kurallar sonsuz döngü oluşturuyor: A → B → A`.
+8. **Çakışma:** Üye olarak bir ışığı %30 yapın, yönetici olarak %60 yapın, üye olarak Geri Al → `409 UNDO_CONFLICT` (yöneticinin değişikliği ezilmez).
 
 ---
 
@@ -193,15 +225,16 @@ home.arm_security("away", "1234")   # PermissionDeniedError → HTTP 403
 ## 🧪 Test
 
 ```bash
-pytest                                            # 145 test, ~1 sn
+pytest                                            # 207 test, ~2 sn
 pytest --cov=smarthome --cov-report=term-missing  # %98 kapsama
+make check                                        # ruff + mypy + testler (CI ile aynı)
 ```
 
 | Seviye | Test | Ne doğrulanır? |
 |---|---|---|
-| Birim | 118 | Domain kuralları, desenler, repository'ler, adaptörler, simülatör |
-| Entegrasyon | 15 | Facade + Proxy + tüm alt sistemler birlikte (alarm → panik sahnesi → SMS) |
-| Uçtan uca | 12 | Gerçek HTTP istekleri ve WebSocket akışı |
+| Birim | 161 | Domain kuralları, desenler, repository'ler, adaptörler, zamanlayıcı, enerji sayacı, kural doğrulayıcı |
+| Entegrasyon / uçtan uca | 37 | Facade + Proxy + tüm alt sistemler; gerçek HTTP, WebSocket, güvenlik başlıkları, hız sınırı, metrikler |
+| Mimari uygunluk | 9 | Katman bağımlılık kuralı AST analiziyle zorunlu |
 
 Saat ve rastgelelik enjekte edildiği için tüm testler deterministiktir.
 Test planı ve gereksinim–test izlenebilirliği: [docs/05-test-plani.md](docs/05-test-plani.md)
@@ -220,8 +253,9 @@ smart-home-system/
 │   ├── api/               # FastAPI router'ları, WebSocket, DTO'lar, hata eşleme
 │   └── web/static/        # Tek sayfa kontrol paneli (HTML/CSS/JS)
 ├── tests/
-│   ├── unit/              # 118 birim testi
-│   └── integration/       # 27 entegrasyon / uçtan uca test
+│   ├── unit/              # 161 birim testi
+│   ├── integration/       # 37 entegrasyon / uçtan uca test
+│   └── architecture/      # 9 mimari uygunluk testi
 ├── docs/
 │   ├── 01-gereksinimler.md       # SRS: aktörler, kullanım senaryoları, FR/NFR
 │   ├── 02-mimari.md              # Hexagonal, C4, akışlar, SOLID
@@ -229,8 +263,9 @@ smart-home-system/
 │   ├── 04-uml.md                 # Sınıf, durum, sıralama, aktivite, bileşen, dağıtım
 │   ├── 05-test-plani.md
 │   ├── 06-api.md                 # REST API ve kural dili rehberi
-│   └── adr/                      # Mimari karar kayıtları
-├── Dockerfile · docker-compose.yml · Makefile
+│   └── adr/                      # 10 mimari karar kaydı
+├── CHANGELOG.md
+├── Dockerfile · docker-compose.yml · Makefile · .pre-commit-config.yaml
 └── .github/workflows/ci.yml
 ```
 
@@ -245,8 +280,9 @@ smart-home-system/
 | [03 · Tasarım Desenleri](docs/03-tasarim-desenleri.md) | Her desen için problem → çözüm → konum → test |
 | [04 · UML](docs/04-uml.md) | 8 diyagram türü (Mermaid) |
 | [05 · Test Planı](docs/05-test-plani.md) | Strateji, kapsama, senaryo tablosu |
-| [06 · API Rehberi](docs/06-api.md) | Uç noktalar, hata kodları, curl örnekleri, kural dili |
-| [ADR'ler](docs/adr/) | 5 mimari karar ve gerekçeleri |
+| [06 · API Rehberi](docs/06-api.md) | Uç noktalar, hata kodları, curl örnekleri, kural dili, Prometheus |
+| [ADR'ler](docs/adr/) | 10 mimari karar ve gerekçeleri |
+| [CHANGELOG](CHANGELOG.md) | Sürüm geçmişi ve v1.1 iyileştirmeleri |
 
 ---
 
@@ -262,6 +298,8 @@ smart-home-system/
 | `SMARTHOME_PIN` | 1234 | Alarm PIN'i |
 | `SMARTHOME_ADMIN_TOKEN` | admin-token | Yönetici erişim anahtarı |
 | `SMARTHOME_SEED` | 1 | Demo ev verisi yüklensin mi |
+| `SMARTHOME_EXIT_DELAY` | 30 | Alarm çıkış gecikmesi (sn) |
+| `SMARTHOME_ENTRY_DELAY` | 20 | Alarm giriş gecikmesi (sn) |
 
 > ⚠️ Demo anahtarları yalnızca yerel geliştirme içindir; gerçek kurulumda
 > `SMARTHOME_ADMIN_TOKEN` ve `SMARTHOME_PIN` değiştirilmelidir.

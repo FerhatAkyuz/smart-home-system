@@ -137,6 +137,12 @@ flowchart LR
 | FR-22 | Tüm durum değişiklikleri istemcilere gerçek zamanlı iletilmelidir. | Orta | `test_websocket_streams_events` |
 | FR-23 | Veriler isteğe bağlı olarak kalıcı (SQLite) saklanabilmelidir. | Orta | `TestSQLite` |
 | FR-24 | Tüm komutlar kimin yaptığıyla birlikte denetim kaydına yazılmalıdır. | Orta | `test_actor_is_injected_into_history` |
+| FR-25 *(v1.1)* | Her kullanıcı yalnızca kendi işlemlerini geri alabilmeli; geri alma başkasının daha yeni değişikliğini ezmemelidir. | Yüksek | `test_undo_is_per_user`, `test_undo_conflict_is_detected` |
+| FR-26 *(v1.1)* | Alarm sistemi yapılandırılabilir çıkış ve giriş gecikmesi sunmalıdır. | Yüksek | `TestSecurityDelays` |
+| FR-27 *(v1.1)* | Kural eylemleri gecikmeli çalışabilmeli; kural yeniden tetiklenince süre sıfırlanmalıdır. | Orta | `TestDelayedRuleActions` |
+| FR-28 *(v1.1)* | Geçersiz referanslı veya döngü oluşturan kurallar kaydedilmemelidir. | Orta | `test_rule_validation.py` |
+| FR-29 *(v1.1)* | Enerji tüketimi zaman üzerinden ölçülmeli (kWh), cihaz bazında raporlanmalıdır. | Orta | `test_energy_meter.py` |
+| FR-30 *(v1.1)* | Olay geçmişi yeniden başlatmada korunmalı ve cihaz/konu/zamana göre sorgulanabilmelidir. | Düşük | `test_event_store.py` |
 
 ## 1.6 İşlevsel Olmayan Gereksinimler
 
@@ -153,4 +159,5 @@ flowchart LR
 | NFR-08 | **Performans** | Cihaz komutuna yanıt süresi < 50 ms (yerel). | Bellek içi Identity Map, senkron olay kuyruğu |
 | NFR-09 | **Kullanılabilirlik** | Arayüz Türkçe, mobil uyumlu ve canlı güncellenen olmalıdır. | Duyarlı CSS, WebSocket |
 | NFR-10 | **Taşınabilirlik** | Tek komutla (Docker veya pip) çalıştırılabilmelidir. | `Dockerfile`, `docker-compose.yml`, `pyproject.toml` |
-| NFR-11 | **Gözlemlenebilirlik** | Tüm domain olayları ve komutlar izlenebilmelidir. | EventLog, CommandInvoker audit, `/api/events` |
+| NFR-11 | **Gözlemlenebilirlik** | Tüm domain olayları ve komutlar izlenebilmelidir. | EventLog, CommandInvoker audit, `/api/events`; Prometheus `/api/metrics`, `X-Request-ID` (v1.1) |
+| NFR-12 *(v1.1)* | **Sürdürülebilirlik** | Mimari kurallar ve kod kalitesi otomatik denetlenmelidir. | AST mimari testleri, ruff, mypy, pre-commit, CI lint işi |

@@ -129,6 +129,8 @@ classDiagram
         +arm_away(pin)
         +disarm(pin)
         +handle_sensor(type, active, device_id)
+        +tick()
+        +seconds_remaining() int
         +change_pin(old, new)
         +admin_reset_lockout()
         -_transition(state)
@@ -144,15 +146,29 @@ classDiagram
     }
     SecuritySystem o--> SecurityState
     SecurityState <|-- DisarmedState
+    SecurityState <|-- ArmingState
     SecurityState <|-- ArmedHomeState
     SecurityState <|-- ArmedAwayState
+    SecurityState <|-- PendingState
     SecurityState <|-- TriggeredState
+    class ArmingState {
+        +target: SecurityMode
+        +deadline: datetime
+        +on_tick(ctx, now)
+    }
+    class PendingState {
+        +reason: str
+        +deadline: datetime
+        +on_tick(ctx, now)
+    }
 
     class User {
         +id: str
         +name: str
         +role: Role
-        +token: str
+        +token_hash: str
+        +create(id, name, role, token)$ tuple
+        +verify_token(token) bool
         +can(Permission) bool
     }
     class Role {
