@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from smarthome.application.commands import Command, CommandInvoker, MacroCommand, SetAttributeCommand
@@ -120,7 +120,7 @@ class EnergyManager:
         bus: EventBus,
         tariff_per_kwh: float = 2.6,
         history_size: int = 360,
-        meter: "EnergyMeter | None" = None,
+        meter: EnergyMeter | None = None,
     ) -> None:
         self.meter = meter
         self._devices = devices
@@ -150,8 +150,9 @@ class EnergyManager:
         strategy = self._strategies.get(key)
         if strategy is None:
             raise InvalidValueError(f"Bilinmeyen enerji modu: {key}. Geçerli: {', '.join(self._strategies)}")
-        macro = MacroCommand(f"Enerji modu: {strategy.label}", strategy.plan(self._devices.list(), self._devices),
-                             best_effort=True)
+        macro = MacroCommand(
+            f"Enerji modu: {strategy.label}", strategy.plan(self._devices.list(), self._devices), best_effort=True
+        )
         self._invoker.execute(macro, actor=actor)
         old, self._current = self._current, key
         if old != key:
@@ -199,7 +200,7 @@ class EnergyManager:
 
     def sample(self) -> dict:
         point = {
-            "t": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "t": datetime.now(UTC).isoformat(timespec="seconds"),
             "watts": round(sum(d.power_consumption_watts() for d in self._devices.list()), 2),
         }
         self._samples.append(point)

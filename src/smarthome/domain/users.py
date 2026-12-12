@@ -59,7 +59,7 @@ class User:
     token_hash: str
 
     @classmethod
-    def create(cls, user_id: str, name: str, role: Role, token: str | None = None) -> tuple["User", str]:
+    def create(cls, user_id: str, name: str, role: Role, token: str | None = None) -> tuple[User, str]:
         plain = token or secrets.token_urlsafe(24)
         return cls(user_id, name, role, hash_token(plain)), plain
 
@@ -70,5 +70,9 @@ class User:
         return permission in ROLE_PERMISSIONS[self.role]
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "name": self.name, "role": self.role.value,
-                "permissions": sorted(p.value for p in ROLE_PERMISSIONS[self.role])}
+        return {
+            "id": self.id,
+            "name": self.name,
+            "role": self.role.value,
+            "permissions": sorted(p.value for p in ROLE_PERMISSIONS[self.role]),
+        }

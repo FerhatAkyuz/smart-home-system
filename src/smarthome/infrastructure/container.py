@@ -11,9 +11,9 @@ alınır. Bu sayede:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Callable
 
 from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService, RuleValidator
 from smarthome.application.commands import CommandInvoker
@@ -83,7 +83,8 @@ class Container:
         self._beats = getattr(self, "_beats", 0) + 1
         self.scheduler.tick()
         self.security.tick()
-        self.energy.meter.update()
+        if self.energy.meter is not None:
+            self.energy.meter.update()
         if self._beats % 5 == 1:  # grafik için 5 sn'de bir örnek
             self.energy.sample()
 
@@ -127,44 +128,96 @@ def build_container(
     scenes = SceneService(store, devices, invoker, bus)
     meter = EnergyMeter(devices, store, clock=clock)
     energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh, meter=meter)
-    security = SecurityService(SecuritySystem(pin=settings.security_pin,
-                                              exit_delay_seconds=settings.exit_delay_seconds,
-                                              entry_delay_seconds=settings.entry_delay_seconds,
-                                              clock=clock), bus)
+    security = SecurityService(
+        SecuritySystem(
+            pin=settings.security_pin,
+            exit_delay_seconds=settings.exit_delay_seconds,
+            entry_delay_seconds=settings.entry_delay_seconds,
+            clock=clock,
+        ),
+        bus,
+    )
 
     channels = {"push": push_channel(), "email": email_channel(), "sms": sms_channel()}
     inbox = InboxHandler()
-    chain = build_default_chain(inbox, channels["push"], channels["email"], channels["sms"],
-                                QuietHoursFilter(clock=clock))
+    chain = build_default_chain(
+        inbox, channels["push"], channels["email"], channels["sms"], QuietHoursFilter(clock=clock)
+    )
     notifications = NotificationService(chain, inbox, bus)
 
     def scene_actions(scene_id: str) -> list[dict] | None:
         data = store.get(SceneService.NAMESPACE, scene_id)
         return data["actions"] if data else None
 
-    validator = RuleValidator(device_lookup=devices.get, scene_actions=scene_actions,
-                              energy_modes=lambda: [s["key"] for s in energy.strategies()])
+    validator = RuleValidator(
+        device_lookup=devices.get,
+        scene_actions=scene_actions,
+        energy_modes=lambda: [s["key"] for s in energy.strategies()],
+    )
     rules = RuleService(store, validator)
     executor = ActionExecutor()
     executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
     executor.register("scene", lambda a, actor: scenes.activate(a["scene_id"], actor=actor))
     executor.register("energy_mode", lambda a, actor: energy.apply(a["mode"], actor=actor))
-    executor.register("notify", lambda a, actor: notifications.notify(
-        a.get("title", "Otomasyon"), a["message"], a.get("severity", "info")))
-    engine = RuleEngine(rules, executor, bus,
-                        device_state=lambda d, attr: devices.get(d).get(attr),
-                        security_mode=lambda: security.system.mode.value, clock=clock, scheduler=scheduler)
+    executor.register(
+        "notify",
+        lambda a, actor: notifications.notify(a.get("title", "Otomasyon"), a["message"], a.get("severity", "info")),
+    )
+    engine = RuleEngine(
+        rules,
+        executor,
+        bus,
+        device_state=lambda d, attr: devices.get(d).get(attr),
+        security_mode=lambda: security.system.mode.value,
+        clock=clock,
+        scheduler=scheduler,
+    )
     engine.start()
 
-    facade = SmartHomeFacade(settings.home_name, devices, rooms, factory, invoker, scenes, rules, engine,
-                             energy, security, notifications, user_repo, event_log, scheduler)
+    facade = SmartHomeFacade(
+        settings.home_name,
+        devices,
+        rooms,
+        factory,
+        invoker,
+        scenes,
+        rules,
+        engine,
+        energy,
+        security,
+        notifications,
+        user_repo,
+        event_log,
+        scheduler,
+    )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
-    container = Container(settings, bus, factory, device_repo, room_repo, user_repo, store, devices, rooms,
-                          invoker, scenes, rules, engine, energy, security, notifications, event_log, facade,
-                          simulator, scheduler, channels, database)
+    container = Container(
+        settings,
+        bus,
+        factory,
+        device_repo,
+        room_repo,
+        user_repo,
+        store,
+        devices,
+        rooms,
+        invoker,
+        scenes,
+        rules,
+        engine,
+        energy,
+        security,
+        notifications,
+        event_log,
+        facade,
+        simulator,
+        scheduler,
+        channels,
+        database,
+    )
 
-    needs_seed = settings.seed and (database is None or database.is_empty())  # type: ignore[attr-defined]
+    needs_seed = settings.seed and (database is None or database.is_empty())
     if needs_seed:
         from smarthome.infrastructure.seed import seed_demo_home
 

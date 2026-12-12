@@ -67,7 +67,8 @@ class SecurityService:
         return self.status()
 
     def _on_sensor(self, event: DomainEvent) -> None:
-        assert isinstance(event, SensorReported)
+        if not isinstance(event, SensorReported):
+            return
         attribute = WATCHED_SENSORS.get(event.device_type)
         if attribute is None or event.attribute != attribute:
             return

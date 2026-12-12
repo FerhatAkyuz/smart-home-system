@@ -105,5 +105,10 @@ class TestDelayedRuleActions:
         c = build_container(SettingsData(simulation=False))
         for bad in (-1, 90000, "5", True):
             with pytest.raises(InvalidValueError):
-                c.facade.create_rule({"name": "x", "trigger": {"time": "07:00"},
-                                      "actions": [{"type": "notify", "message": "m", "delay_seconds": bad}]})
+                c.facade.create_rule(
+                    {
+                        "name": "x",
+                        "trigger": {"time": "07:00"},
+                        "actions": [{"type": "notify", "message": "m", "delay_seconds": bad}],
+                    }
+                )

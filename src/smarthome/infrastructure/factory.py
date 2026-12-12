@@ -50,34 +50,76 @@ class DeviceFactory(DeviceFactoryPort):
             raise UnknownDeviceTypeError(f"'{vendor}' satıcısı için '{device_type}' desteklenmiyor")
         return cls
 
-    def create(self, device_type: str, name: str, room_id: str | None = None,
-               vendor: str = GENERIC, device_id: str | None = None, **kwargs: Any) -> Device:
+    def create(
+        self,
+        device_type: str,
+        name: str,
+        room_id: str | None = None,
+        vendor: str = GENERIC,
+        device_id: str | None = None,
+        **kwargs: Any,
+    ) -> Device:
         cls = self._resolve(device_type, vendor)
         return cls(name=name, room_id=room_id, device_id=device_id, **kwargs)
 
     def catalog(self) -> list[dict]:
-        return [{"type": t, "vendor": v, "class": cls.__name__,
-                 "attributes": {k: {"type": s.kind.__name__, "writable": s.writable, "min": s.minimum,
-                                    "max": s.maximum, "choices": list(s.choices) if s.choices else None}
-                                for k, s in cls.ATTRIBUTES.items()}}
-                for (t, v), cls in sorted(self._registry.items())]
+        return [
+            {
+                "type": t,
+                "vendor": v,
+                "class": cls.__name__,
+                "attributes": {
+                    k: {
+                        "type": s.kind.__name__,
+                        "writable": s.writable,
+                        "min": s.minimum,
+                        "max": s.maximum,
+                        "choices": list(s.choices) if s.choices else None,
+                    }
+                    for k, s in cls.ATTRIBUTES.items()
+                },
+            }
+            for (t, v), cls in sorted(self._registry.items())
+        ]
 
     # ------------------------------------------------------- kalıcılık eşleme
     @staticmethod
     def to_record(device: Device) -> dict:
-        return {"id": device.id, "type": device.type.value, "vendor": device.vendor, "name": device.name,
-                "room_id": device.room_id, "online": device.online, "state": device.state}
+        return {
+            "id": device.id,
+            "type": device.type.value,
+            "vendor": device.vendor,
+            "name": device.name,
+            "room_id": device.room_id,
+            "online": device.online,
+            "state": device.state,
+        }
 
     def from_record(self, record: dict) -> Device:
         cls = self._resolve(record["type"], record.get("vendor", GENERIC))
-        return cls(name=record["name"], room_id=record.get("room_id"), device_id=record["id"],
-                   state=record.get("state") or {}, online=bool(record.get("online", True)))
+        return cls(
+            name=record["name"],
+            room_id=record.get("room_id"),
+            device_id=record["id"],
+            state=record.get("state") or {},
+            online=bool(record.get("online", True)),
+        )
 
 
 def default_factory() -> DeviceFactory:
     factory = DeviceFactory()
-    for cls in (Light, Thermostat, DoorLock, SmartPlug, Camera, Blinds,
-                MotionSensor, TemperatureSensor, SmokeDetector, ContactSensor):
+    for cls in (
+        Light,
+        Thermostat,
+        DoorLock,
+        SmartPlug,
+        Camera,
+        Blinds,
+        MotionSensor,
+        TemperatureSensor,
+        SmokeDetector,
+        ContactSensor,
+    ):
         factory.register(cls.TYPE, cls)
     factory.register(DeviceType.LIGHT, LumiLightAdapter, vendor="lumi")
     factory.register(DeviceType.THERMOSTAT, ThermoCoThermostatAdapter, vendor="thermoco")

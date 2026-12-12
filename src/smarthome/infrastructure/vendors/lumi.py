@@ -38,7 +38,8 @@ class LumiBulbSDK:
         elif cmd == "luminance":
             self.luminance = max(0, min(self.MAX_LUMINANCE, int(payload["level"])))
         elif cmd == "rgb":
-            self.rgb = tuple(payload["rgb"])  # type: ignore[assignment]
+            r, g, b = payload["rgb"]
+            self.rgb = (int(r), int(g), int(b))
         else:  # pragma: no cover
             raise ValueError(f"unknown cmd {cmd}")
         return {"ok": True, "serial": self.serial}

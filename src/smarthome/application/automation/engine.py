@@ -15,11 +15,13 @@ eylem tipi eklemek motoru değiştirmeyi gerektirmez (Open/Closed).
 
 from __future__ import annotations
 
+import functools
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
 from smarthome.application.automation.parser import (
     RuleParseError,
@@ -57,7 +59,7 @@ class Rule:
     fire_count: int = field(default=0, compare=False)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Rule":
+    def from_dict(cls, data: dict) -> Rule:
         if not str(data.get("name", "")).strip():
             raise RuleParseError("Kural adı zorunlu")
         actions = data.get("actions")
@@ -129,7 +131,7 @@ class RuleService:
 
     NAMESPACE = "rules"
 
-    def __init__(self, store: KeyValueStore, validator: "RuleValidator | None" = None) -> None:
+    def __init__(self, store: KeyValueStore, validator: RuleValidator | None = None) -> None:
         self._store = store
         self.validator = validator
 
@@ -140,7 +142,7 @@ class RuleService:
         self.validator.validate(rule)
         if rule.enabled:
             others = [r for r in self.list() if r.id != rule.id]
-            self.validator.ensure_acyclic(others + [rule])
+            self.validator.ensure_acyclic([*others, rule])
 
     def analysis(self) -> dict:
         if self.validator is None:
@@ -194,7 +196,7 @@ class RuleEngine:
         device_state: Callable[[str, str], Any],
         security_mode: Callable[[], str],
         clock: Clock = datetime.now,
-        scheduler: "Scheduler | None" = None,
+        scheduler: Scheduler | None = None,
     ) -> None:
         self._scheduler = scheduler
         self._rules = rules
@@ -222,8 +224,9 @@ class RuleEngine:
         for rule in self._rules.list():
             if not rule.enabled or not rule.trigger.matches(event) or rule.in_cooldown(now):
                 continue
-            ctx = RuleContext(event=event, device_state=self._device_state,
-                              security_mode=self._security_mode(), now=now)
+            ctx = RuleContext(
+                event=event, device_state=self._device_state, security_mode=self._security_mode(), now=now
+            )
             if not rule.condition.is_satisfied_by(ctx):
                 continue
             self._fire(rule, event, now)
@@ -244,20 +247,27 @@ class RuleEngine:
             if delay and self._scheduler is not None:
                 # Aynı anahtar → kural yeniden tetiklenirse süre sıfırlanır
                 self._scheduler.schedule(
-                    f"{actor}:{index}", delay,
-                    lambda a=action: self._executor.execute(a, actor=actor),
+                    f"{actor}:{index}",
+                    delay,
+                    functools.partial(self._executor.execute, action, actor),
                     description=f"{rule.name} → {_describe(action)}",
                 )
                 continue
             try:
                 self._executor.execute(action, actor=actor)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.warning("Kural '%s' eylemi başarısız: %s", rule.name, exc)
                 errors.append(str(exc))
-        entry = {"rule_id": rule.id, "rule_name": rule.name, "at": now.isoformat(timespec="seconds"),
-                 "trigger": event.topic if event else "manual", "errors": errors}
+        entry = {
+            "rule_id": rule.id,
+            "rule_name": rule.name,
+            "at": now.isoformat(timespec="seconds"),
+            "trigger": event.topic if event else "manual",
+            "errors": errors,
+        }
         self.log.append(entry)
         del self.log[:-200]
-        self._bus.publish(RuleFired(rule_id=rule.id, rule_name=rule.name,
-                                    trigger_event_id=event.event_id if event else "manual"))
+        self._bus.publish(
+            RuleFired(rule_id=rule.id, rule_name=rule.name, trigger_event_id=event.event_id if event else "manual")
+        )
         return entry

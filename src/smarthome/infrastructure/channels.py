@@ -25,8 +25,13 @@ class SimulatedChannel(NotificationChannel):
         self.outbox: deque[dict] = deque(maxlen=100)
 
     def send(self, title: str, message: str, severity: str) -> None:
-        entry = {"to": self.recipient, "title": title, "message": message, "severity": severity,
-                 "at": datetime.now().isoformat(timespec="seconds")}
+        entry = {
+            "to": self.recipient,
+            "title": title,
+            "message": message,
+            "severity": severity,
+            "at": datetime.now().isoformat(timespec="seconds"),
+        }
         self.outbox.appendleft(entry)
         logger.info("[%s → %s] %s: %s", self.name.upper(), self.recipient, title, message)
 

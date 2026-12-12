@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import threading
 from collections import deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Generic, TypeVar
 
 from smarthome.application.ports import (
@@ -97,7 +97,7 @@ class InMemoryEventStore(EventStore):
             yield e
 
     def query(self, limit=50, topic_prefix=None, device_id=None, since=None) -> list[dict]:
-        return [dict(e) for _, e in zip(range(limit), self._matching(topic_prefix, device_id, since))]
+        return [dict(e) for _, e in zip(range(limit), self._matching(topic_prefix, device_id, since), strict=False)]
 
     def count(self) -> int:
         return len(self._events)
@@ -113,5 +113,5 @@ def _iso(value: datetime | None) -> str | None:
     if value is None:
         return None
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc).isoformat()
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(UTC).isoformat()

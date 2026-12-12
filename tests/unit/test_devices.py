@@ -121,7 +121,6 @@ class TestThermostat:
         t.set_attribute("mode", "off")
         assert t.power_consumption_watts() == 1.0
 
-
     def test_hysteresis_prevents_flapping(self):
         t = Thermostat("T")
         t.update_current_temperature(21)

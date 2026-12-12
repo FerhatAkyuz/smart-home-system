@@ -39,8 +39,9 @@ from smarthome.infrastructure.persistence.memory import InMemoryKeyValueStore
 
 def ctx(now="2026-12-13 23:30", mode="disarmed", state=None):
     state = state or {}
-    return RuleContext(event=None, device_state=lambda d, a: state[(d, a)], security_mode=mode,
-                       now=datetime.fromisoformat(now))
+    return RuleContext(
+        event=None, device_state=lambda d, a: state[(d, a)], security_mode=mode, now=datetime.fromisoformat(now)
+    )
 
 
 class TestSpecifications:
@@ -70,30 +71,45 @@ class TestSpecifications:
         assert either.is_satisfied_by(ctx(mode="armed_away", state={("t", "temperature"): 0}))
 
     def test_round_trip_parse(self):
-        data = {"all": [{"time_between": ["22:00", "06:00"]},
-                        {"not": {"security_mode": ["armed_away", "armed_home"]}},
-                        {"any": [{"device": "t", "attribute": "temperature", "op": "<", "value": 18}]}]}
+        data = {
+            "all": [
+                {"time_between": ["22:00", "06:00"]},
+                {"not": {"security_mode": ["armed_away", "armed_home"]}},
+                {"any": [{"device": "t", "attribute": "temperature", "op": "<", "value": 18}]},
+            ]
+        }
         assert parse_condition(data).to_dict() == data
 
-    @pytest.mark.parametrize("bad", [
-        {"all": []}, {"time_between": ["25:00", "06:00"]}, {"device": "x", "op": "~", "attribute": "a", "value": 1},
-        {"device": "x"}, {"what": 1}, {"time_between": "22:00"},
-    ])
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            {"all": []},
+            {"time_between": ["25:00", "06:00"]},
+            {"device": "x", "op": "~", "attribute": "a", "value": 1},
+            {"device": "x"},
+            {"what": 1},
+            {"time_between": "22:00"},
+        ],
+    )
     def test_parse_errors(self, bad):
         with pytest.raises(RuleParseError):
             parse_condition(bad)
 
     def test_triggers(self):
         t = parse_trigger({"event": "sensor.reported", "device_id": "m", "attribute": "motion", "value": True})
-        assert t.matches(SensorReported(device_id="m", device_type="motion_sensor", room_id=None,
-                                        attribute="motion", value=True))
-        assert not t.matches(SensorReported(device_id="m", device_type="motion_sensor", room_id=None,
-                                            attribute="motion", value=False))
+        assert t.matches(
+            SensorReported(device_id="m", device_type="motion_sensor", room_id=None, attribute="motion", value=True)
+        )
+        assert not t.matches(
+            SensorReported(device_id="m", device_type="motion_sensor", room_id=None, attribute="motion", value=False)
+        )
         above = EventTrigger("sensor.reported", attribute="temperature", above=26)
-        assert above.matches(SensorReported(device_id="x", device_type="t", room_id=None,
-                                            attribute="temperature", value=27.5))
-        assert not above.matches(SensorReported(device_id="x", device_type="t", room_id=None,
-                                                attribute="temperature", value="sıcak"))
+        assert above.matches(
+            SensorReported(device_id="x", device_type="t", room_id=None, attribute="temperature", value=27.5)
+        )
+        assert not above.matches(
+            SensorReported(device_id="x", device_type="t", room_id=None, attribute="temperature", value="sıcak")
+        )
         tt = TimeTrigger("07:00", weekdays=(0, 1, 2, 3, 4))
         assert tt.matches(ClockTicked(hhmm="07:00", weekday=0))
         assert not tt.matches(ClockTicked(hhmm="07:00", weekday=6))
@@ -111,9 +127,14 @@ class TestRuleEngine:
         executor.register("set", lambda a, actor: env.devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
         mode = {"value": "disarmed"}
         clock = {"now": datetime(2026, 12, 13, 23, 0)}
-        engine = RuleEngine(rules, executor, env.bus,
-                            device_state=lambda d, a: env.devices.get(d).get(a),
-                            security_mode=lambda: mode["value"], clock=lambda: clock["now"])
+        engine = RuleEngine(
+            rules,
+            executor,
+            env.bus,
+            device_state=lambda d, a: env.devices.get(d).get(a),
+            security_mode=lambda: mode["value"],
+            clock=lambda: clock["now"],
+        )
         engine.start()
         return rules, engine, mode, clock
 
@@ -122,8 +143,10 @@ class TestRuleEngine:
             "name": "Gece hareket ışığı",
             "trigger": {"event": "sensor.reported", "device_id": "motion-salon", "attribute": "motion", "value": True},
             "condition": {"all": [{"time_between": ["22:00", "06:00"]}, {"not": {"security_mode": "armed_away"}}]},
-            "actions": [{"type": "set", "device_id": "light-salon", "attribute": "brightness", "value": 20},
-                        {"type": "set", "device_id": "light-salon", "attribute": "power", "value": True}],
+            "actions": [
+                {"type": "set", "device_id": "light-salon", "attribute": "brightness", "value": 20},
+                {"type": "set", "device_id": "light-salon", "attribute": "power", "value": True},
+            ],
             **extra,
         }
 
@@ -137,7 +160,7 @@ class TestRuleEngine:
         assert rules.list()[0].fire_count == 1 and engine.log[0]["errors"] == []
 
     def test_condition_blocks(self, env, setup):
-        rules, engine, mode, clock = setup
+        rules, _engine, mode, clock = setup
         rules.create(self.motion_rule())
         mode["value"] = "armed_away"
         env.devices.report("motion-salon", "motion", True)
@@ -148,7 +171,7 @@ class TestRuleEngine:
         assert env.devices.get("light-salon").get("power") is False
 
     def test_disabled_rule_and_cooldown(self, env, setup):
-        rules, engine, mode, clock = setup
+        rules, _engine, _mode, clock = setup
         rule = rules.create(self.motion_rule(cooldown_seconds=300))
         env.devices.report("motion-salon", "motion", True)
         env.devices.set_attribute("light-salon", "power", False)
@@ -164,8 +187,12 @@ class TestRuleEngine:
 
     def test_failed_action_is_logged_not_raised(self, env, setup):
         rules, engine, *_ = setup
-        rules.create({**self.motion_rule(), "actions": [
-            {"type": "set", "device_id": "ghost", "attribute": "power", "value": True}]})
+        rules.create(
+            {
+                **self.motion_rule(),
+                "actions": [{"type": "set", "device_id": "ghost", "attribute": "power", "value": True}],
+            }
+        )
         env.devices.report("motion-salon", "motion", True)
         assert engine.log[-1]["errors"]
 
@@ -183,14 +210,21 @@ class TestRuleEngine:
             rules.delete(rule.id)
         engine.stop()
 
-    @pytest.mark.parametrize("bad", [
-        {"name": "", "trigger": {"time": "07:00"}, "actions": [{"type": "notify", "message": "x"}]},
-        {"name": "x", "trigger": {"time": "07:00"}, "actions": []},
-        {"name": "x", "trigger": {"time": "07:00"}, "actions": [{"type": "dance"}]},
-        {"name": "x", "trigger": {"time": "07:00"}, "actions": [{"type": "set", "device_id": "a"}]},
-        {"name": "x", "trigger": {"time": "07:00"}, "actions": [{"type": "scene", "scene_id": "a"}],
-         "cooldown_seconds": -1},
-    ])
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            {"name": "", "trigger": {"time": "07:00"}, "actions": [{"type": "notify", "message": "x"}]},
+            {"name": "x", "trigger": {"time": "07:00"}, "actions": []},
+            {"name": "x", "trigger": {"time": "07:00"}, "actions": [{"type": "dance"}]},
+            {"name": "x", "trigger": {"time": "07:00"}, "actions": [{"type": "set", "device_id": "a"}]},
+            {
+                "name": "x",
+                "trigger": {"time": "07:00"},
+                "actions": [{"type": "scene", "scene_id": "a"}],
+                "cooldown_seconds": -1,
+            },
+        ],
+    )
     def test_invalid_rules(self, setup, bad):
         rules, *_ = setup
         with pytest.raises(RuleParseError):
@@ -198,8 +232,9 @@ class TestRuleEngine:
 
     def test_unsupported_action_type_at_runtime(self, env, setup):
         rules, engine, *_ = setup
-        rule = rules.create({"name": "x", "trigger": {"time": "07:00"},
-                             "actions": [{"type": "notify", "message": "selam"}]})
+        rule = rules.create(
+            {"name": "x", "trigger": {"time": "07:00"}, "actions": [{"type": "notify", "message": "selam"}]}
+        )
         env.bus.publish(ClockTicked(hhmm="07:00", weekday=1))
         assert "Desteklenmeyen" in engine.log[-1]["errors"][0]
         assert rules.get(rule.id).fire_count == 1
@@ -224,7 +259,7 @@ class TestNotificationChain:
         return NotificationService(chain, inbox, env.bus), push, email, sms, clock
 
     def test_routing_by_severity(self, setup):
-        svc, push, email, sms, _ = setup
+        svc, _push, _email, sms, _ = setup
         info = svc.notify("a", "b", "info")
         warn = svc.notify("a", "b", Severity.WARNING)
         crit = svc.notify("a", "b", "critical")
@@ -234,7 +269,7 @@ class TestNotificationChain:
         assert len(sms.sent) == 1
 
     def test_quiet_hours_stop_chain_for_low_severity(self, setup):
-        svc, push, _, sms, clock = setup
+        svc, _push, _, _sms, clock = setup
         clock["now"] = datetime(2026, 12, 13, 2, 0)
         assert svc.notify("x", "y", "info").delivered_via == ["inbox"]
         assert svc.notify("x", "y", "critical").delivered_via[-1] == "sms"
@@ -258,8 +293,13 @@ class TestNotificationChain:
 
     def test_chain_description(self, setup):
         svc, *_ = setup
-        assert svc.chain_description() == ["InboxHandler", "QuietHoursFilter", "Channel(push)",
-                                           "Channel(email)", "Channel(sms)"]
+        assert svc.chain_description() == [
+            "InboxHandler",
+            "QuietHoursFilter",
+            "Channel(push)",
+            "Channel(email)",
+            "Channel(sms)",
+        ]
 
     def test_channel_handler_threshold(self):
         ch = FakeChannel("x")

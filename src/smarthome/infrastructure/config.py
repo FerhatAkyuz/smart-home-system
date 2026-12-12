@@ -56,7 +56,7 @@ class SettingsData:
     entry_delay_seconds: int = 20
 
     @classmethod
-    def from_env(cls) -> "SettingsData":
+    def from_env(cls) -> SettingsData:
         env = os.environ
         return cls(
             home_name=env.get("SMARTHOME_HOME_NAME", cls.home_name),
@@ -83,7 +83,7 @@ class Settings(metaclass=SingletonMeta):
     def data(self) -> SettingsData:
         return self._data
 
-    def override(self, **changes: Any) -> "Settings":
+    def override(self, **changes: Any) -> Settings:
         valid = {f.name for f in fields(SettingsData)}
         unknown = set(changes) - valid
         if unknown:

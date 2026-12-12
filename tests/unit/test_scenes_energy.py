@@ -20,13 +20,18 @@ def scenes(env):
 
 class TestSceneBuilder:
     def test_fluent_build(self, env, scenes):
-        scene = (scenes.builder("Film Gecesi").icon("🎬")
-                 .dim_lights_in_room("salon", 15)
-                 .set("plug-tv", "power", True)
-                 .build())
+        scene = (
+            scenes.builder("Film Gecesi")
+            .icon("🎬")
+            .dim_lights_in_room("salon", 15)
+            .set("plug-tv", "power", True)
+            .build()
+        )
         assert scene.icon == "🎬"
         assert {(a.device_id, a.attribute) for a in scene.actions} == {
-            ("light-salon", "brightness"), ("plug-tv", "power")}
+            ("light-salon", "brightness"),
+            ("plug-tv", "power"),
+        }
 
     def test_last_setting_wins(self, scenes):
         scene = scenes.builder("x").set("light-salon", "power", True).set("light-salon", "power", False).build()
@@ -131,8 +136,9 @@ class TestEnergy:
             key, label, description = "party", "Parti", "Tüm ışıklar açık"
 
             def plan(self, devices, service):
-                return self._collect(*[self._set(service, d, "power", True)
-                                       for d in devices if d.type.value == "light"])
+                return self._collect(
+                    *[self._set(service, d, "power", True) for d in devices if d.type.value == "light"]
+                )
 
         manager.register(Party())
         manager.apply("party")

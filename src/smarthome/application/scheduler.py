@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Callable
 
 from smarthome.application.event_bus import EventBus
 from smarthome.domain.events import ClockTicked
@@ -49,8 +49,9 @@ class Scheduler:
         self.executed = 0
         self.failures = 0
 
-    def schedule(self, key: str, delay_seconds: float, callback: Callable[[], object],
-                 description: str = "") -> ScheduledJob:
+    def schedule(
+        self, key: str, delay_seconds: float, callback: Callable[[], object], description: str = ""
+    ) -> ScheduledJob:
         if not 0 <= delay_seconds <= MAX_DELAY_SECONDS:
             raise InvalidValueError(f"Gecikme 0-{MAX_DELAY_SECONDS} sn arasında olmalı")
         job = ScheduledJob(key, self._clock() + timedelta(seconds=delay_seconds), callback, description)
@@ -73,8 +74,15 @@ class Scheduler:
         now = self._clock()
         with self._lock:
             jobs = sorted(self._jobs.values(), key=lambda j: j.due_at)
-        return [{"key": j.key, "description": j.description, "due_at": j.due_at.isoformat(timespec="seconds"),
-                 "seconds_remaining": max(0, int((j.due_at - now).total_seconds() + 0.999))} for j in jobs]
+        return [
+            {
+                "key": j.key,
+                "description": j.description,
+                "due_at": j.due_at.isoformat(timespec="seconds"),
+                "seconds_remaining": max(0, int((j.due_at - now).total_seconds() + 0.999)),
+            }
+            for j in jobs
+        ]
 
     def tick(self) -> int:
         """Vadesi gelen işleri çalıştırır; çalışan iş sayısını döndürür."""
@@ -88,7 +96,7 @@ class Scheduler:
             try:
                 job.callback()
                 self.executed += 1
-            except Exception as exc:  # noqa: BLE001 - bir işin hatası diğerlerini durdurmaz
+            except Exception as exc:
                 self.failures += 1
                 logger.warning("Zamanlanmış iş başarısız (%s): %s", job.key, exc)
         return len(due)

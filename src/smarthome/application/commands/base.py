@@ -18,7 +18,7 @@ import threading
 from abc import ABC, abstractmethod
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from smarthome.domain.exceptions import NothingToRedoError, NothingToUndoError
 
@@ -49,7 +49,7 @@ class Command(ABC):
 class CommandRecord:
     description: str
     actor: str
-    executed_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    executed_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     undone: bool = False
 
     def to_dict(self) -> dict:

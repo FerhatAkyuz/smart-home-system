@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections import defaultdict, deque
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 from smarthome.domain.events import DomainEvent
 
@@ -88,6 +88,6 @@ class EventBus:
         for handler in handlers:
             try:
                 handler(event)
-            except Exception as exc:  # noqa: BLE001 - abone hataları izole edilir
+            except Exception as exc:
                 logger.exception("Olay işleyici hatası (%s): %s", event.topic, exc)
                 self.errors.append((event, exc))

@@ -40,5 +40,8 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ex.SmartHomeError)
     async def _handle(_: Request, error: ex.SmartHomeError) -> JSONResponse:
         headers = {"Retry-After": str(error.retry_after)} if isinstance(error, ex.RateLimitedError) else None
-        return JSONResponse(status_code=status_for(error), headers=headers,
-                            content={"error": {"code": error.code, "message": str(error)}})
+        return JSONResponse(
+            status_code=status_for(error),
+            headers=headers,
+            content={"error": {"code": error.code, "message": str(error)}},
+        )

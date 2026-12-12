@@ -18,10 +18,10 @@ from __future__ import annotations
 import uuid
 from abc import ABC, abstractmethod
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time
 from enum import IntEnum
-from typing import Callable
 
 from smarthome.application.event_bus import EventBus
 from smarthome.application.ports import NotificationChannel
@@ -39,7 +39,7 @@ class Severity(IntEnum):
     CRITICAL = 30
 
     @classmethod
-    def parse(cls, value: str | int | "Severity") -> "Severity":
+    def parse(cls, value: str | int | Severity) -> Severity:
         if isinstance(value, Severity):
             return value
         if isinstance(value, int):
@@ -73,7 +73,7 @@ class NotificationHandler(ABC):
     def __init__(self) -> None:
         self._next: NotificationHandler | None = None
 
-    def set_next(self, handler: "NotificationHandler") -> "NotificationHandler":
+    def set_next(self, handler: NotificationHandler) -> NotificationHandler:
         self._next = handler
         return handler  # zincirleme kurulum için: a.set_next(b).set_next(c)
 
@@ -86,9 +86,12 @@ class NotificationHandler(ABC):
         """İşle; zincirin devam etmesi için True döndür."""
 
     def chain_names(self) -> list[str]:
-        names, node = [], self
+        names: list[str] = []
+        node: NotificationHandler | None = self
         while node is not None:
-            names.append(type(node).__name__ if not isinstance(node, ChannelHandler) else f"Channel({node.channel.name})")
+            names.append(
+                type(node).__name__ if not isinstance(node, ChannelHandler) else f"Channel({node.channel.name})"
+            )
             node = node._next
         return names
 
@@ -109,9 +112,13 @@ class InboxHandler(NotificationHandler):
 class QuietHoursFilter(NotificationHandler):
     """Sessiz saatlerde eşiğin altındaki bildirimlerin dış kanallara gitmesini engeller."""
 
-    def __init__(self, start: str = "23:00", end: str = "07:00",
-                 threshold: Severity = Severity.WARNING,
-                 clock: Callable[[], datetime] = datetime.now) -> None:
+    def __init__(
+        self,
+        start: str = "23:00",
+        end: str = "07:00",
+        threshold: Severity = Severity.WARNING,
+        clock: Callable[[], datetime] = datetime.now,
+    ) -> None:
         super().__init__()
         self.start, self.end = time.fromisoformat(start), time.fromisoformat(end)
         self.threshold = threshold
@@ -142,11 +149,17 @@ class ChannelHandler(NotificationHandler):
         return True
 
 
-def build_default_chain(inbox: InboxHandler, push: NotificationChannel, email: NotificationChannel,
-                        sms: NotificationChannel, quiet: QuietHoursFilter | None = None) -> NotificationHandler:
+def build_default_chain(
+    inbox: InboxHandler,
+    push: NotificationChannel,
+    email: NotificationChannel,
+    sms: NotificationChannel,
+    quiet: QuietHoursFilter | None = None,
+) -> NotificationHandler:
     quiet = quiet or QuietHoursFilter()
-    inbox.set_next(quiet).set_next(ChannelHandler(push, Severity.WARNING)) \
-        .set_next(ChannelHandler(email, Severity.WARNING)).set_next(ChannelHandler(sms, Severity.CRITICAL))
+    inbox.set_next(quiet).set_next(ChannelHandler(push, Severity.WARNING)).set_next(
+        ChannelHandler(email, Severity.WARNING)
+    ).set_next(ChannelHandler(sms, Severity.CRITICAL))
     return inbox
 
 
@@ -184,21 +197,28 @@ class NotificationService:
 
     # ------------------------------------------------------ olay işleyiciler
     def _on_alarm(self, event: DomainEvent) -> None:
-        assert isinstance(event, AlarmTriggered)
+        if not isinstance(event, AlarmTriggered):
+            return
         self.notify("🚨 ALARM", event.reason, Severity.parse(event.severity))
 
     def _on_connectivity(self, event: DomainEvent) -> None:
-        assert isinstance(event, DeviceConnectivityChanged)
+        if not isinstance(event, DeviceConnectivityChanged):
+            return
         if not event.online:
             self.notify("Cihaz çevrimdışı", f"{event.device_id} bağlantısı koptu", Severity.WARNING)
         else:
             self.notify("Cihaz çevrimiçi", f"{event.device_id} yeniden bağlandı", Severity.INFO)
 
     def _on_security_mode(self, event: DomainEvent) -> None:
-        assert isinstance(event, SecurityModeChanged)
-        labels = {"disarmed": "devre dışı", "armed_home": "kurulu (evde)",
-                  "armed_away": "kurulu (dışarıda)", "arming": "kuruluyor (çıkış süresi başladı)",
-                  "triggered": "ALARM"}
+        if not isinstance(event, SecurityModeChanged):
+            return
+        labels = {
+            "disarmed": "devre dışı",
+            "armed_home": "kurulu (evde)",
+            "armed_away": "kurulu (dışarıda)",
+            "arming": "kuruluyor (çıkış süresi başladı)",
+            "triggered": "ALARM",
+        }
         if event.new_mode == "pending":
             self.notify("⏳ Giriş algılandı", "Alarm çalmadan önce PIN ile devre dışı bırakın", Severity.WARNING)
         elif event.new_mode != "triggered":

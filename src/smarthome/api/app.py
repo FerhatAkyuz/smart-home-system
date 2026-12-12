@@ -14,13 +14,13 @@ from fastapi.staticfiles import StaticFiles
 from smarthome import __version__
 from smarthome.api.dependencies import authenticate
 from smarthome.api.errors import install_error_handlers
+from smarthome.api.routers import automation, devices, system
 from smarthome.api.security import (
     CONTENT_SECURITY_POLICY,
     CSP_EXEMPT_PREFIXES,
     SECURITY_HEADERS,
     AuthRateLimiter,
 )
-from smarthome.api.routers import automation, devices, system
 from smarthome.api.websocket import WebSocketBroadcaster
 from smarthome.domain.exceptions import AuthenticationError, RateLimitedError
 from smarthome.infrastructure.config import Settings
@@ -48,7 +48,7 @@ def create_app(container: Container | None = None, start_simulation: bool | None
         while True:
             try:
                 container.tick()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("Kalp atışı hatası")
             await asyncio.sleep(1)
 
@@ -76,6 +76,7 @@ def create_app(container: Container | None = None, start_simulation: bool | None
         if not request.url.path.startswith(CSP_EXEMPT_PREFIXES):
             response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         return response
+
     for module in (devices, automation, system):
         app.include_router(module.router)
 

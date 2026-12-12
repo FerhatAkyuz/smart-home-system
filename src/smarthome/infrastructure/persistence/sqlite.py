@@ -180,15 +180,19 @@ class SQLiteKeyValueStore(KeyValueStore):
     def put(self, namespace: str, key: str, value: dict) -> None:
         self._db.execute(
             "INSERT INTO kv(namespace,key,value) VALUES(?,?,?) ON CONFLICT(namespace,key) DO UPDATE SET "
-            "value=excluded.value", (namespace, key, json.dumps(value, ensure_ascii=False)))
+            "value=excluded.value",
+            (namespace, key, json.dumps(value, ensure_ascii=False)),
+        )
 
     def get(self, namespace: str, key: str) -> dict | None:
         rows = self._db.query("SELECT value FROM kv WHERE namespace=? AND key=?", (namespace, key))
         return json.loads(rows[0]["value"]) if rows else None
 
     def all(self, namespace: str) -> dict[str, dict]:
-        return {r["key"]: json.loads(r["value"])
-                for r in self._db.query("SELECT key, value FROM kv WHERE namespace=? ORDER BY rowid", (namespace,))}
+        return {
+            r["key"]: json.loads(r["value"])
+            for r in self._db.query("SELECT key, value FROM kv WHERE namespace=? ORDER BY rowid", (namespace,))
+        }
 
     def remove(self, namespace: str, key: str) -> bool:
         return self._db.execute("DELETE FROM kv WHERE namespace=? AND key=?", (namespace, key)).rowcount > 0
@@ -206,8 +210,13 @@ class SQLiteEventStore(EventStore):
     def append(self, event: dict) -> None:
         self._db.execute(
             "INSERT INTO events(topic, device_id, occurred_at, payload) VALUES(?,?,?,?)",
-            (event["topic"], event.get("device_id"), event["occurred_at"],
-             json.dumps(event, ensure_ascii=False, default=str)))
+            (
+                event["topic"],
+                event.get("device_id"),
+                event["occurred_at"],
+                json.dumps(event, ensure_ascii=False, default=str),
+            ),
+        )
         self._since_prune += 1
         if self._since_prune >= self.prune_every:
             self._since_prune = 0
@@ -215,7 +224,8 @@ class SQLiteEventStore(EventStore):
 
     def prune(self) -> int:
         return self._db.execute(
-            "DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?", (self.retention,)).rowcount
+            "DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?", (self.retention,)
+        ).rowcount
 
     @staticmethod
     def _where(topic_prefix, device_id, since) -> tuple[str, list]:
@@ -233,7 +243,11 @@ class SQLiteEventStore(EventStore):
 
     def query(self, limit=50, topic_prefix=None, device_id=None, since=None) -> list[dict]:
         where, params = self._where(topic_prefix, device_id, since)
-        rows = self._db.query(f"SELECT payload FROM events{where} ORDER BY seq DESC LIMIT ?", (*params, limit))
+        # where yalnızca sabit parçalardan kurulur; değerler parametre (?) olarak geçer
+        rows = self._db.query(
+            f"SELECT payload FROM events{where} ORDER BY seq DESC LIMIT ?",  # noqa: S608
+            (*params, limit),
+        )
         return [json.loads(r["payload"]) for r in rows]
 
     def count(self) -> int:
@@ -241,5 +255,8 @@ class SQLiteEventStore(EventStore):
 
     def count_by_topic(self, since=None) -> dict[str, int]:
         where, params = self._where(None, None, since)
-        rows = self._db.query(f"SELECT topic, COUNT(*) AS n FROM events{where} GROUP BY topic", tuple(params))
+        rows = self._db.query(
+            f"SELECT topic, COUNT(*) AS n FROM events{where} GROUP BY topic",  # noqa: S608
+            tuple(params),
+        )
         return {r["topic"]: r["n"] for r in rows}

@@ -12,14 +12,15 @@ from __future__ import annotations
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Callable
+from collections.abc import Callable
 
 from smarthome.domain.exceptions import RateLimitedError
 
 
 class AuthRateLimiter:
-    def __init__(self, max_failures: int = 10, window_seconds: float = 60.0,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self, max_failures: int = 10, window_seconds: float = 60.0, clock: Callable[[], float] = time.monotonic
+    ) -> None:
         self.max_failures = max_failures
         self.window_seconds = window_seconds
         self._clock = clock

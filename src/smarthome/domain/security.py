@@ -36,9 +36,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import Callable
 
 from smarthome.domain.events import AlarmTriggered, DomainEvent, SecurityModeChanged
 from smarthome.domain.exceptions import (
@@ -61,23 +61,22 @@ class SecurityState(ABC):
     mode: SecurityMode
     deadline: datetime | None = None
 
-    def arm_home(self, ctx: "SecuritySystem") -> None:
+    def arm_home(self, ctx: SecuritySystem) -> None:
         raise InvalidTransitionError(f"{self.mode.value} durumundan ARMED_HOME'a geçilemez")
 
-    def arm_away(self, ctx: "SecuritySystem") -> None:
+    def arm_away(self, ctx: SecuritySystem) -> None:
         raise InvalidTransitionError(f"{self.mode.value} durumundan ARMED_AWAY'e geçilemez")
 
-    def disarm(self, ctx: "SecuritySystem") -> None:
+    def disarm(self, ctx: SecuritySystem) -> None:
         ctx._transition(DisarmedState())
 
-    def on_tick(self, ctx: "SecuritySystem", now: datetime) -> None:
+    def on_tick(self, ctx: SecuritySystem, now: datetime) -> None:
         """Zamana bağlı durumlar (ARMING, PENDING) bu kancayı ezer."""
 
     @abstractmethod
-    def on_sensor(self, ctx: "SecuritySystem", sensor_type: str, active: bool, device_id: str | None) -> None:
-        ...
+    def on_sensor(self, ctx: SecuritySystem, sensor_type: str, active: bool, device_id: str | None) -> None: ...
 
-    def _handle_smoke(self, ctx: "SecuritySystem", sensor_type: str, active: bool, device_id: str | None) -> bool:
+    def _handle_smoke(self, ctx: SecuritySystem, sensor_type: str, active: bool, device_id: str | None) -> bool:
         if sensor_type == "smoke_detector" and active:
             ctx._trigger("Duman algılandı — yangın riski!", device_id)
             return True
@@ -91,13 +90,13 @@ def _armed_state(target: SecurityMode) -> SecurityState:
 class DisarmedState(SecurityState):
     mode = SecurityMode.DISARMED
 
-    def arm_home(self, ctx: "SecuritySystem") -> None:
+    def arm_home(self, ctx: SecuritySystem) -> None:
         ctx._begin_arming(SecurityMode.ARMED_HOME)
 
-    def arm_away(self, ctx: "SecuritySystem") -> None:
+    def arm_away(self, ctx: SecuritySystem) -> None:
         ctx._begin_arming(SecurityMode.ARMED_AWAY)
 
-    def disarm(self, ctx: "SecuritySystem") -> None:
+    def disarm(self, ctx: SecuritySystem) -> None:
         pass  # zaten devre dışı
 
     def on_sensor(self, ctx, sensor_type, active, device_id) -> None:
@@ -113,13 +112,13 @@ class ArmingState(SecurityState):
         self.target = target
         self.deadline = deadline
 
-    def arm_home(self, ctx: "SecuritySystem") -> None:
+    def arm_home(self, ctx: SecuritySystem) -> None:
         self.target = SecurityMode.ARMED_HOME  # hedef değişir, süre korunur
 
-    def arm_away(self, ctx: "SecuritySystem") -> None:
+    def arm_away(self, ctx: SecuritySystem) -> None:
         self.target = SecurityMode.ARMED_AWAY
 
-    def on_tick(self, ctx: "SecuritySystem", now: datetime) -> None:
+    def on_tick(self, ctx: SecuritySystem, now: datetime) -> None:
         if self.deadline is not None and now >= self.deadline:
             ctx._transition(_armed_state(self.target))
 
@@ -132,7 +131,7 @@ class ArmedHomeState(SecurityState):
 
     mode = SecurityMode.ARMED_HOME
 
-    def arm_away(self, ctx: "SecuritySystem") -> None:
+    def arm_away(self, ctx: SecuritySystem) -> None:
         ctx._transition(ArmedAwayState())
 
     def on_sensor(self, ctx, sensor_type, active, device_id) -> None:
@@ -147,7 +146,7 @@ class ArmedAwayState(SecurityState):
 
     mode = SecurityMode.ARMED_AWAY
 
-    def arm_home(self, ctx: "SecuritySystem") -> None:
+    def arm_home(self, ctx: SecuritySystem) -> None:
         ctx._transition(ArmedHomeState())
 
     def on_sensor(self, ctx, sensor_type, active, device_id) -> None:
@@ -167,7 +166,7 @@ class PendingState(SecurityState):
         self.device_id = device_id
         self.deadline = deadline
 
-    def on_tick(self, ctx: "SecuritySystem", now: datetime) -> None:
+    def on_tick(self, ctx: SecuritySystem, now: datetime) -> None:
         if self.deadline is not None and now >= self.deadline:
             ctx._trigger(self.reason, self.device_id)
 

@@ -14,10 +14,11 @@ MQTT/Zigbee köprüsüyle yer değiştirebilir.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import random
+from collections.abc import Callable
 from datetime import datetime
-from typing import Callable
 
 from smarthome.application.devices import DeviceService
 from smarthome.application.event_bus import EventBus
@@ -120,7 +121,7 @@ class HomeSimulator:
         while True:
             try:
                 self.tick()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("Simülatör tick hatası")
             await asyncio.sleep(interval_seconds)
 
@@ -132,8 +133,6 @@ class HomeSimulator:
     async def stop(self) -> None:
         if self._task is not None:
             self._task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._task
-            except asyncio.CancelledError:
-                pass
             self._task = None

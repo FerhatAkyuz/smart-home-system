@@ -51,7 +51,7 @@ class Scene:
     icon: str = "✨"
     actions: list[SceneAction] = field(default_factory=list)
 
-    def clone(self, new_name: str) -> "Scene":
+    def clone(self, new_name: str) -> Scene:
         """PROTOTYPE — derin kopya ile yeni kimlikli sahne üretir."""
         duplicate = copy.deepcopy(self)
         duplicate.id = uuid.uuid4().hex[:10]
@@ -67,7 +67,7 @@ class Scene:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Scene":
+    def from_dict(cls, data: dict) -> Scene:
         return cls(
             id=data["id"],
             name=data["name"],
@@ -84,42 +84,42 @@ class SceneBuilder:
         self._devices = devices
         self._actions: dict[tuple[str, str], SceneAction] = {}  # aynı ayar iki kez eklenirse sonuncusu kazanır
 
-    def with_id(self, scene_id: str) -> "SceneBuilder":
+    def with_id(self, scene_id: str) -> SceneBuilder:
         self._id = scene_id
         return self
 
-    def icon(self, icon: str) -> "SceneBuilder":
+    def icon(self, icon: str) -> SceneBuilder:
         self._icon = icon
         return self
 
-    def set(self, device_id: str, attribute: str, value: Any) -> "SceneBuilder":
+    def set(self, device_id: str, attribute: str, value: Any) -> SceneBuilder:
         self._actions[(device_id, attribute)] = SceneAction(device_id, attribute, value)
         return self
 
-    def _for_each(self, device_type: DeviceType, room_id: str | None, attribute: str, value: Any) -> "SceneBuilder":
+    def _for_each(self, device_type: DeviceType, room_id: str | None, attribute: str, value: Any) -> SceneBuilder:
         for d in self._devices.list(room_id=room_id, device_type=device_type.value):
             self.set(d.id, attribute, value)
         return self
 
-    def turn_off_all_lights(self, room_id: str | None = None) -> "SceneBuilder":
+    def turn_off_all_lights(self, room_id: str | None = None) -> SceneBuilder:
         return self._for_each(DeviceType.LIGHT, room_id, "power", False)
 
-    def turn_on_all_lights(self, room_id: str | None = None) -> "SceneBuilder":
+    def turn_on_all_lights(self, room_id: str | None = None) -> SceneBuilder:
         return self._for_each(DeviceType.LIGHT, room_id, "power", True)
 
-    def dim_lights_in_room(self, room_id: str | None, brightness: int) -> "SceneBuilder":
+    def dim_lights_in_room(self, room_id: str | None, brightness: int) -> SceneBuilder:
         return self._for_each(DeviceType.LIGHT, room_id, "brightness", brightness)
 
-    def lock_all_doors(self) -> "SceneBuilder":
+    def lock_all_doors(self) -> SceneBuilder:
         return self._for_each(DeviceType.DOOR_LOCK, None, "locked", True)
 
-    def close_blinds(self, room_id: str | None = None) -> "SceneBuilder":
+    def close_blinds(self, room_id: str | None = None) -> SceneBuilder:
         return self._for_each(DeviceType.BLINDS, room_id, "position", 0)
 
-    def open_blinds(self, room_id: str | None = None) -> "SceneBuilder":
+    def open_blinds(self, room_id: str | None = None) -> SceneBuilder:
         return self._for_each(DeviceType.BLINDS, room_id, "position", 100)
 
-    def set_temperature(self, celsius: float) -> "SceneBuilder":
+    def set_temperature(self, celsius: float) -> SceneBuilder:
         return self._for_each(DeviceType.THERMOSTAT, None, "target_temperature", celsius)
 
     def build(self) -> Scene:
@@ -187,7 +187,7 @@ class SceneService:
 
 def default_scenes(service: SceneService) -> list[Scene]:
     """Hazır gelen örnek sahneler."""
-    devices = service._devices  # noqa: SLF001 - fabrika fonksiyonu aynı modülde
+    devices = service._devices
     has = lambda t: bool(devices.list(device_type=t.value))  # noqa: E731
     scenes: list[Scene] = []
     if has(DeviceType.LIGHT):

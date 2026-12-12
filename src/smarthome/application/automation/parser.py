@@ -47,7 +47,7 @@ def _hhmm(value: Any) -> str:
     return value
 
 
-def parse_trigger(data: dict) -> Trigger:
+def parse_trigger(data: Any) -> Trigger:
     if not isinstance(data, dict):
         raise RuleParseError("trigger bir nesne olmalı")
     if "time" in data:

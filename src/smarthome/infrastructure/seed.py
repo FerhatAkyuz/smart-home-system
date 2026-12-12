@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from smarthome.application.scenes.scene import default_scenes
+from smarthome.domain.devices import TemperatureSensor, Thermostat
 from smarthome.domain.home import Room
 from smarthome.domain.users import Role, User
 
@@ -49,7 +50,7 @@ DEVICES = [
     ("motion-bahce", "motion_sensor", "Bahçe Hareket", "bahce", "generic"),
 ]
 
-RULES = [
+RULES: list[dict[str, Any]] = [
     {
         "id": "night-entry-light",
         "name": "Gece giriş ışığı",
@@ -59,8 +60,7 @@ RULES = [
         "actions": [
             {"type": "set", "device_id": "light-giris", "attribute": "brightness", "value": 25},
             {"type": "set", "device_id": "light-giris", "attribute": "power", "value": True},
-            {"type": "set", "device_id": "light-giris", "attribute": "power", "value": False,
-             "delay_seconds": 120},
+            {"type": "set", "device_id": "light-giris", "attribute": "power", "value": False, "delay_seconds": 120},
         ],
         "cooldown_seconds": 0,
     },
@@ -108,7 +108,7 @@ RULES = [
 ]
 
 
-def seed_demo_home(c: "Container") -> None:
+def seed_demo_home(c: Container) -> None:
     for room_id, name, floor, icon in ROOMS:
         c.room_repo.save(Room(room_id, name, floor, icon))
     for device_id, dtype, name, room, vendor in DEVICES:
@@ -120,23 +120,32 @@ def seed_demo_home(c: "Container") -> None:
     c.devices.set_attribute("light-salon", "color", "#FFD8A8")
     c.devices.set_attribute("plug-tv", "power", True)
     c.devices.set_attribute("blinds-salon", "position", 40)
-    c.devices.get("temp-salon").report("temperature", 21.5)
-    c.devices.get("temp-yatak").report("temperature", 19.0)
+    cast(TemperatureSensor, c.devices.get("temp-salon")).report("temperature", 21.5)
+    cast(TemperatureSensor, c.devices.get("temp-yatak")).report("temperature", 19.0)
     for t in ("thermo-salon", "thermo-yatak"):
-        c.devices.get(t).update_current_temperature(20.0)
+        cast(Thermostat, c.devices.get(t)).update_current_temperature(20.0)
     c.devices.set_attribute("thermo-yatak", "target_temperature", 20.0)
     for d in c.devices.list():
         d.pull_events()
         c.device_repo.save(d)
 
-    for user_id, name, role, token in (("u-admin", "Ferhat", Role.ADMIN, c.settings.admin_token),
-                                       ("u-member", "Aile Üyesi", Role.MEMBER, "member-token"),
-                                       ("u-guest", "Misafir", Role.GUEST, "guest-token")):
+    for user_id, name, role, token in (
+        ("u-admin", "Ferhat", Role.ADMIN, c.settings.admin_token),
+        ("u-member", "Aile Üyesi", Role.MEMBER, "member-token"),
+        ("u-guest", "Misafir", Role.GUEST, "guest-token"),
+    ):
         c.user_repo.save(User.create(user_id, name, role, token)[0])
 
     default_scenes(c.scenes)
-    panic = c.scenes.builder("Panik").with_id("panic").icon("🚨").turn_on_all_lights() \
-        .dim_lights_in_room(None, 100).set("camera-bahce", "recording", True).build()
+    panic = (
+        c.scenes.builder("Panik")
+        .with_id("panic")
+        .icon("🚨")
+        .turn_on_all_lights()
+        .dim_lights_in_room(None, 100)
+        .set("camera-bahce", "recording", True)
+        .build()
+    )
     c.scenes.save(panic)
 
     for rule in RULES:

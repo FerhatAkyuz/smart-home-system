@@ -18,8 +18,8 @@ cihazların gücünü geçen süreyle çarpıp biriktirir:
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import datetime
-from typing import Callable
 
 from smarthome.application.devices import DeviceService
 from smarthome.application.ports import KeyValueStore
@@ -79,8 +79,15 @@ class EnergyMeter:
     def device_kwh(self, top: int | None = None) -> list[dict]:
         names = {d.id: d.name for d in self._devices.list()}
         items = sorted(self.today_wh.items(), key=lambda kv: -kv[1])
-        rows = [{"id": k, "name": names.get(k, k), "today_kwh": round(v / 1000, 4),
-                 "total_kwh": round(self.total_wh[k] / 1000, 4)} for k, v in items]
+        rows = [
+            {
+                "id": k,
+                "name": names.get(k, k),
+                "today_kwh": round(v / 1000, 4),
+                "total_kwh": round(self.total_wh[k] / 1000, 4),
+            }
+            for k, v in items
+        ]
         return rows[:top] if top else rows
 
     def projected_daily_kwh(self) -> float | None:
@@ -96,8 +103,11 @@ class EnergyMeter:
 
     # ------------------------------------------------------------ kalıcılık
     def persist(self) -> None:
-        self._store.put(self.NAMESPACE, self.KEY, {
-            "day": self.day, "today_wh": dict(self.today_wh), "total_wh": dict(self.total_wh)})
+        self._store.put(
+            self.NAMESPACE,
+            self.KEY,
+            {"day": self.day, "today_wh": dict(self.today_wh), "total_wh": dict(self.total_wh)},
+        )
         self._last_persist = self._clock()
 
     def _load(self) -> None:

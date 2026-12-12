@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from typing import Iterable, Iterator
 
 from smarthome.domain.component import HomeComponent
 from smarthome.domain.devices.base import Device, DeviceType
@@ -37,7 +37,7 @@ class Room:
     icon: str = "🏠"
 
     @classmethod
-    def create(cls, name: str, floor: str = "Zemin Kat", icon: str = "🏠") -> "Room":
+    def create(cls, name: str, floor: str = "Zemin Kat", icon: str = "🏠") -> Room:
         return cls(id=slugify(name), name=name, floor=floor, icon=icon)
 
     def to_dict(self) -> dict:
@@ -65,7 +65,7 @@ class Zone(HomeComponent):
     def children(self) -> tuple[HomeComponent, ...]:
         return tuple(self._children)
 
-    def add(self, component: HomeComponent) -> "Zone":
+    def add(self, component: HomeComponent) -> Zone:
         self._children.append(component)
         return self
 

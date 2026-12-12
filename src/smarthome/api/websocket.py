@@ -8,6 +8,7 @@ thread'den gelirse ``call_soon_threadsafe`` ile event loop'a aktarılır.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 
@@ -56,8 +57,6 @@ class WebSocketBroadcaster:
     def _fan_out(self, message: str) -> None:
         for queue in list(self._clients):
             if queue.full():  # yavaş istemci: en eski mesajı at
-                try:
+                with contextlib.suppress(asyncio.QueueEmpty):
                     queue.get_nowait()
-                except asyncio.QueueEmpty:  # pragma: no cover
-                    pass
             queue.put_nowait(message)

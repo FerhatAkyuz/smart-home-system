@@ -1,4 +1,4 @@
-.PHONY: install run run-db test cov docker clean
+.PHONY: install run run-db test cov lint format typecheck check docker clean
 
 PY ?= python3
 
@@ -16,6 +16,17 @@ test:               ## Tüm testleri çalıştır
 
 cov:                ## Kapsama raporu (htmlcov/index.html)
 	$(PY) -m pytest --cov=smarthome --cov-report=term-missing --cov-report=html
+
+lint:               ## Ruff ile statik analiz
+	$(PY) -m ruff check src tests
+
+format:             ## Kodu otomatik biçimlendir
+	$(PY) -m ruff format src tests && $(PY) -m ruff check --fix src tests
+
+typecheck:          ## Mypy ile tip denetimi
+	$(PY) -m mypy
+
+check: lint typecheck test  ## CI'daki tüm kontroller
 
 docker:             ## Docker ile ayağa kaldır
 	docker compose up --build

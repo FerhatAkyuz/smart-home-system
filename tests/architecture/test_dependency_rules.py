@@ -48,8 +48,9 @@ def imports_of(path: Path) -> set[str]:
     class Visitor(ast.NodeVisitor):
         def visit_If(self, node: ast.If) -> None:
             test = node.test
-            if (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or \
-               (isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"):
+            if (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (
+                isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+            ):
                 for child in node.orelse:
                     self.visit(child)
                 return  # yalnızca tip ipucu: çalışma zamanı bağımlılığı değil
@@ -126,8 +127,9 @@ def test_api_reaches_infrastructure_only_via_composition_root():
     assert bad == [], "api katmanı adaptörleri doğrudan kullanıyor:\n" + "\n".join(bad)
 
 
-@pytest.mark.parametrize("router", sorted(m for m in MODULES if m.startswith("smarthome.api.routers.")
-                                          and not m.endswith("__init__")))
+@pytest.mark.parametrize(
+    "router", sorted(m for m in MODULES if m.startswith("smarthome.api.routers.") and not m.endswith("__init__"))
+)
 def test_routers_never_touch_facade_directly(router):
     deps = MODULES[router]
     assert "smarthome.application.facade" not in deps

@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import operator
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time
-from typing import Any, Callable
+from typing import Any
 
 from smarthome.domain.events import DomainEvent
 
@@ -49,13 +50,13 @@ class Condition(ABC):
     @abstractmethod
     def to_dict(self) -> dict: ...
 
-    def __and__(self, other: "Condition") -> "Condition":
+    def __and__(self, other: Condition) -> Condition:
         return AndCondition([self, other])
 
-    def __or__(self, other: "Condition") -> "Condition":
+    def __or__(self, other: Condition) -> Condition:
         return OrCondition([self, other])
 
-    def __invert__(self) -> "Condition":
+    def __invert__(self) -> Condition:
         return NotCondition(self)
 
 

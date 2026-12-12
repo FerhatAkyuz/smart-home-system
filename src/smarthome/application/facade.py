@@ -129,11 +129,19 @@ class SmartHomeFacade:
 
     def command_history(self, limit: int = 50, actor: str = "system") -> dict:
         """Ortak denetim kaydı + çağıran kullanıcının kendi undo/redo durumu."""
-        return {"can_undo": self._invoker.can_undo(actor), "can_redo": self._invoker.can_redo(actor),
-                "items": self._invoker.history(limit)}
+        return {
+            "can_undo": self._invoker.can_undo(actor),
+            "can_redo": self._invoker.can_redo(actor),
+            "items": self._invoker.history(limit),
+        }
 
-    def recent_events(self, limit: int = 50, topic_prefix: str | None = None, device_id: str | None = None,
-                      since: datetime | None = None) -> list[dict]:
+    def recent_events(
+        self,
+        limit: int = 50,
+        topic_prefix: str | None = None,
+        device_id: str | None = None,
+        since: datetime | None = None,
+    ) -> list[dict]:
         return self._event_log.recent(min(max(limit, 1), 1000), topic_prefix, device_id, since)
 
     def event_stats(self, since: datetime | None = None) -> dict:
@@ -144,8 +152,13 @@ class SmartHomeFacade:
         result = []
         for room in self._rooms.list():
             devices = self._devices.list(room_id=room.id)
-            result.append({**room.to_dict(), "device_count": len(devices),
-                           "power_watts": round(sum(d.power_consumption_watts() for d in devices), 2)})
+            result.append(
+                {
+                    **room.to_dict(),
+                    "device_count": len(devices),
+                    "power_watts": round(sum(d.power_consumption_watts() for d in devices), 2),
+                }
+            )
         return result
 
     @requires(Permission.MANAGE_DEVICES)
@@ -272,9 +285,11 @@ class SmartHomeFacade:
 
     # ============================================================= bildirimler
     def notifications(self, limit: int = 50, unread_only: bool = False) -> dict:
-        return {"unread": self._notifications.unread_count(),
-                "items": self._notifications.inbox(limit, unread_only),
-                "chain": self._notifications.chain_description()}
+        return {
+            "unread": self._notifications.unread_count(),
+            "items": self._notifications.inbox(limit, unread_only),
+            "chain": self._notifications.chain_description(),
+        }
 
     def mark_notifications_read(self) -> dict:
         return {"marked": self._notifications.mark_all_read()}
@@ -323,4 +338,3 @@ class SmartHomeFacade:
             "active_rules": sum(1 for r in self._rules.list() if r.enabled),
             "scene_count": len(self._scenes.list()),
         }
-

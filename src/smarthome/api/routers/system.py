@@ -19,8 +19,13 @@ router = APIRouter(prefix="/api")
 
 @router.get("/health", tags=["Sistem"], summary="Sağlık kontrolü (kimlik gerektirmez)")
 async def health(container: Container = Depends(get_container)):
-    return {"status": "ok", "version": __version__, "devices": len(container.device_repo.list()),
-            "simulation": container.settings.simulation, "persistence": "sqlite" if container.database else "memory"}
+    return {
+        "status": "ok",
+        "version": __version__,
+        "devices": len(container.device_repo.list()),
+        "simulation": container.settings.simulation,
+        "persistence": "sqlite" if container.database else "memory",
+    }
 
 
 @router.get("/me", tags=["Sistem"])
@@ -92,8 +97,9 @@ async def mark_read(home: Home):
     return home.mark_notifications_read()
 
 
-@router.post("/notifications", tags=["Bildirimler"], status_code=201,
-             summary="Bildirim gönder (Chain of Responsibility)")
+@router.post(
+    "/notifications", tags=["Bildirimler"], status_code=201, summary="Bildirim gönder (Chain of Responsibility)"
+)
 async def send_notification(body: s.NotificationRequest, home: Home):
     return home.send_notification(body.title, body.message, body.severity)
 
@@ -115,8 +121,9 @@ async def redo(home: Home):
 
 
 @router.get("/events", tags=["Geçmiş"], summary="Domain olayları (kalıcı, filtrelenebilir)")
-async def events(home: Home, limit: int = 50, topic: str | None = None, device_id: str | None = None,
-                 since: datetime | None = None):
+async def events(
+    home: Home, limit: int = 50, topic: str | None = None, device_id: str | None = None, since: datetime | None = None
+):
     return home.recent_events(limit, topic, device_id, since)
 
 

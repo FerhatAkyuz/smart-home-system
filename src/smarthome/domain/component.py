@@ -9,7 +9,8 @@ katla mı çalıştığını bilmeden ``total_power_watts()`` veya
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Iterator
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from smarthome.domain.devices.base import Device
@@ -25,7 +26,7 @@ class HomeComponent(ABC):
     def display_name(self) -> str: ...
 
     @abstractmethod
-    def iter_devices(self) -> Iterator["Device"]:
+    def iter_devices(self) -> Iterator[Device]:
         """Bu bileşenin altındaki tüm cihazları (kendisi dahil) dolaşır."""
 
     def total_power_watts(self) -> float:

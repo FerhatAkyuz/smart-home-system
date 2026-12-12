@@ -29,9 +29,12 @@ def run() -> None:
         settings.override(simulation=False)
 
     exposed = args.host not in ("127.0.0.1", "localhost", "::1")
-    if exposed and (settings.admin_token == "admin-token" or settings.security_pin == "1234"):
-        print("⚠️  UYARI: Sunucu ağa açık ama varsayılan demo anahtarı/PIN kullanılıyor!\n"
-              "    SMARTHOME_ADMIN_TOKEN ve SMARTHOME_PIN ortam değişkenlerini değiştirin.")
+    default_secrets = settings.admin_token == "admin-token" or settings.security_pin == "1234"  # noqa: S105
+    if exposed and default_secrets:
+        print(
+            "⚠️  UYARI: Sunucu ağa açık ama varsayılan demo anahtarı/PIN kullanılıyor!\n"
+            "    SMARTHOME_ADMIN_TOKEN ve SMARTHOME_PIN ortam değişkenlerini değiştirin."
+        )
 
     app = create_app(build_container(settings.data))
     print(f"\n🏠  Akıllı Ev paneli:  http://{args.host}:{args.port}")

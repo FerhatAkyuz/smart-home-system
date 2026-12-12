@@ -8,8 +8,9 @@ bellek içi, SQLite vb. Test ederken sahte (fake) uygulamalar takılabilir.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Generic, Iterable, TypeVar
+from typing import Generic, TypeVar
 
 from smarthome.domain.devices.base import Device
 from smarthome.domain.home import Room
@@ -78,23 +79,34 @@ class EventStore(ABC):
     def append(self, event: dict) -> None: ...
 
     @abstractmethod
-    def query(self, limit: int = 50, topic_prefix: str | None = None, device_id: str | None = None,
-              since: "datetime | None" = None) -> list[dict]:
+    def query(
+        self,
+        limit: int = 50,
+        topic_prefix: str | None = None,
+        device_id: str | None = None,
+        since: datetime | None = None,
+    ) -> list[dict]:
         """En yeniden eskiye sıralı olaylar."""
 
     @abstractmethod
     def count(self) -> int: ...
 
     @abstractmethod
-    def count_by_topic(self, since: "datetime | None" = None) -> dict[str, int]: ...
+    def count_by_topic(self, since: datetime | None = None) -> dict[str, int]: ...
 
 
 class DeviceFactoryPort(ABC):
     """Cihaz tipine (ve satıcıya) göre doğru ``Device`` alt sınıfını üretir."""
 
     @abstractmethod
-    def create(self, device_type: str, name: str, room_id: str | None = None,
-               vendor: str = "generic", device_id: str | None = None) -> Device: ...
+    def create(
+        self,
+        device_type: str,
+        name: str,
+        room_id: str | None = None,
+        vendor: str = "generic",
+        device_id: str | None = None,
+    ) -> Device: ...
 
     @abstractmethod
     def catalog(self) -> list[dict]:

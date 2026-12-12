@@ -17,8 +17,9 @@ kaydetmeden önce:
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Iterable
+from typing import TYPE_CHECKING, Any
 
 from smarthome.application.automation.parser import RuleParseError
 from smarthome.application.automation.specifications import (
@@ -45,7 +46,7 @@ class RuleValidator:
     energy_modes: Callable[[], Iterable[str]]
 
     # ------------------------------------------------------------ referanslar
-    def validate(self, rule: "Rule") -> None:
+    def validate(self, rule: Rule) -> None:
         trigger = rule.trigger
         if isinstance(trigger, EventTrigger) and trigger.device_id is not None:
             device = self._device(trigger.device_id, "tetikleyici")
@@ -84,7 +85,7 @@ class RuleValidator:
             raise RuleParseError(f"{where.capitalize()}: '{device_id}' cihazı bulunamadı") from None
 
     # ---------------------------------------------------------------- grafik
-    def writes_of(self, rule: "Rule") -> set[Write]:
+    def writes_of(self, rule: Rule) -> set[Write]:
         """Kuralın (sahneler dahil) değiştirebileceği öznitelikler."""
         writes: set[Write] = set()
         for action in rule.actions:
@@ -96,13 +97,13 @@ class RuleValidator:
         return writes
 
     @staticmethod
-    def listens_to(rule: "Rule", write: Write) -> bool:
+    def listens_to(rule: Rule, write: Write) -> bool:
         t = rule.trigger
         if not isinstance(t, EventTrigger) or t.event != "device.state_changed":
             return False
         return (t.device_id in (None, write[0])) and (t.attribute in (None, write[1]))
 
-    def dependency_graph(self, rules: list["Rule"]) -> dict[str, list[str]]:
+    def dependency_graph(self, rules: list[Rule]) -> dict[str, list[str]]:
         """Kenar A → B: A'nın yazdığı bir öznitelik B'yi tetikleyebilir."""
         enabled = [r for r in rules if r.enabled]
         graph: dict[str, list[str]] = {r.id: [] for r in enabled}
@@ -116,7 +117,7 @@ class RuleValidator:
     @staticmethod
     def find_cycle(graph: dict[str, list[str]]) -> list[str] | None:
         WHITE, GREY, BLACK = 0, 1, 2
-        color = {n: WHITE for n in graph}
+        color = dict.fromkeys(graph, WHITE)
         stack: list[str] = []
 
         def dfs(node: str) -> list[str] | None:
@@ -124,7 +125,7 @@ class RuleValidator:
             stack.append(node)
             for nxt in graph.get(node, []):
                 if color.get(nxt) == GREY:
-                    return stack[stack.index(nxt):] + [nxt]
+                    return [*stack[stack.index(nxt) :], nxt]
                 if color.get(nxt) == WHITE:
                     found = dfs(nxt)
                     if found:
@@ -140,17 +141,19 @@ class RuleValidator:
                     return cycle
         return None
 
-    def ensure_acyclic(self, rules: list["Rule"]) -> None:
+    def ensure_acyclic(self, rules: list[Rule]) -> None:
         cycle = self.find_cycle(self.dependency_graph(rules))
         if cycle:
             names = {r.id: r.name for r in rules}
             chain = " → ".join(names.get(c, c) for c in cycle)
             raise RuleParseError(f"Kurallar sonsuz döngü oluşturuyor: {chain}")
 
-    def analysis(self, rules: list["Rule"]) -> dict[str, Any]:
+    def analysis(self, rules: list[Rule]) -> dict[str, Any]:
         graph = self.dependency_graph(rules)
-        return {"edges": [{"from": a, "to": b} for a, targets in graph.items() for b in targets],
-                "cycle": self.find_cycle(graph)}
+        return {
+            "edges": [{"from": a, "to": b} for a, targets in graph.items() for b in targets],
+            "cycle": self.find_cycle(graph),
+        }
 
 
 def _walk(cond: Condition) -> Iterable[Condition]:

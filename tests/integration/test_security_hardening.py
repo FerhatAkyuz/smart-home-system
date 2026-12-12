@@ -71,8 +71,9 @@ class TestHttpHardening:
 def test_sqlite_v1_plaintext_tokens_are_migrated(tmp_path):
     path = tmp_path / "v1.db"
     conn = sqlite3.connect(path)
-    conn.execute("CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, "
-                 "token TEXT NOT NULL UNIQUE)")
+    conn.execute(
+        "CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, token TEXT NOT NULL UNIQUE)"
+    )
     conn.execute("INSERT INTO users VALUES ('u1', 'Ferhat', 'admin', 'eski-anahtar')")
     conn.commit()
     conn.close()

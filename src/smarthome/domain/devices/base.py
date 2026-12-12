@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import uuid
 from abc import ABC
+from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, ClassVar, Iterator
+from typing import Any, ClassVar
 
 from smarthome.domain.component import HomeComponent
 from smarthome.domain.events import (
@@ -93,9 +94,7 @@ class AttributeSpec:
             if not isinstance(value, str):
                 raise InvalidValueError(f"'{name}' metin olmalı, gelen: {value!r}")
             if self.choices is not None and value not in self.choices:
-                raise InvalidValueError(
-                    f"'{name}' şu değerlerden biri olmalı: {', '.join(self.choices)}"
-                )
+                raise InvalidValueError(f"'{name}' şu değerlerden biri olmalı: {', '.join(self.choices)}")
             return value
         return value  # pragma: no cover - bilinmeyen tipler olduğu gibi kabul edilir
 
@@ -150,7 +149,7 @@ class Device(HomeComponent, ABC):
     def display_name(self) -> str:
         return self.name
 
-    def iter_devices(self) -> Iterator["Device"]:
+    def iter_devices(self) -> Iterator[Device]:
         yield self
 
     # ------------------------------------------------------------- yetenekler
@@ -220,8 +219,7 @@ class Device(HomeComponent, ABC):
             return self.ATTRIBUTES[attribute]
         except KeyError:
             raise InvalidAttributeError(
-                f"{self.TYPE.value} için '{attribute}' özniteliği yok. "
-                f"Geçerli: {', '.join(self.ATTRIBUTES)}"
+                f"{self.TYPE.value} için '{attribute}' özniteliği yok. Geçerli: {', '.join(self.ATTRIBUTES)}"
             ) from None
 
     # ------------------------------------------------------------------ enerji

@@ -71,9 +71,7 @@ class DeviceService:
         if device.room_id and not self._rooms.exists(device.room_id):
             raise RoomNotFoundError(device.room_id)
         self._devices.save(device)
-        self._bus.publish(
-            DeviceRegistered(device_id=device.id, device_type=device.type.value, room_id=device.room_id)
-        )
+        self._bus.publish(DeviceRegistered(device_id=device.id, device_type=device.type.value, room_id=device.room_id))
         return device
 
     def remove(self, device_id: str) -> None:

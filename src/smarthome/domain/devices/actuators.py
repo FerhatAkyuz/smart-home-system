@@ -86,9 +86,9 @@ class Thermostat(Device):
             return
         can_heat = mode in ("heat", "auto", "eco")
         can_cool = mode in ("cool", "auto", "eco")
-        if self._direction > 0 and (diff <= 0 or not can_heat):
-            self._direction = 0
-        elif self._direction < 0 and (diff >= 0 or not can_cool):
+        if (self._direction > 0 and (diff <= 0 or not can_heat)) or (
+            self._direction < 0 and (diff >= 0 or not can_cool)
+        ):
             self._direction = 0
         if self._direction == 0:
             if can_heat and diff > self.HYSTERESIS:

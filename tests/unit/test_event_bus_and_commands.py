@@ -149,21 +149,28 @@ class TestCommands:
         assert env.devices.get("light-salon").get("brightness") == 30
 
     def test_macro_is_atomic(self, env):
-        macro = MacroCommand("bozuk", [
-            turn_on(env.devices, "light-salon"),
-            SetAttributeCommand(env.devices, "light-mutfak", "brightness", 500),  # geçersiz
-        ])
+        macro = MacroCommand(
+            "bozuk",
+            [
+                turn_on(env.devices, "light-salon"),
+                SetAttributeCommand(env.devices, "light-mutfak", "brightness", 500),  # geçersiz
+            ],
+        )
         with pytest.raises(InvalidValueError):
             macro.execute()
         assert env.devices.get("light-salon").get("power") is False  # telafi edildi
 
     def test_macro_best_effort(self, env):
         env.devices.set_online("light-mutfak", False)
-        macro = MacroCommand("iyi niyet", [
-            turn_on(env.devices, "light-salon"),
-            turn_on(env.devices, "light-mutfak"),
-            turn_on(env.devices, "light-yatak"),
-        ], best_effort=True)
+        macro = MacroCommand(
+            "iyi niyet",
+            [
+                turn_on(env.devices, "light-salon"),
+                turn_on(env.devices, "light-mutfak"),
+                turn_on(env.devices, "light-yatak"),
+            ],
+            best_effort=True,
+        )
         macro.execute()
         assert len(macro.failures) == 1
         assert env.devices.get("light-yatak").get("power") is True
@@ -196,10 +203,13 @@ class TestCommands:
     def test_macro_conflict_and_side_effect_snapshot(self, env):
         inv = CommandInvoker()
         # Aynı makroda power=False sonra brightness=80 → Light kancası ışığı yeniden açar.
-        macro = MacroCommand("yan etki", [
-            SetAttributeCommand(env.devices, "light-salon", "power", False),
-            SetAttributeCommand(env.devices, "light-salon", "brightness", 80),
-        ])
+        macro = MacroCommand(
+            "yan etki",
+            [
+                SetAttributeCommand(env.devices, "light-salon", "power", False),
+                SetAttributeCommand(env.devices, "light-salon", "brightness", 80),
+            ],
+        )
         inv.execute(macro, actor="a")
         inv.undo("a")  # kendi yan etkisi çakışma sayılmaz
         inv.redo("a")

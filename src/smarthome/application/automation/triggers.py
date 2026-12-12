@@ -44,9 +44,9 @@ class EventTrigger(Trigger):
         if self.value is not None and observed != self.value:
             return False
         try:
-            if self.above is not None and not observed > self.above:
+            if self.above is not None and (observed is None or not observed > self.above):
                 return False
-            if self.below is not None and not observed < self.below:
+            if self.below is not None and (observed is None or not observed < self.below):
                 return False
         except TypeError:
             return False

@@ -75,7 +75,10 @@ class TestSecurityStateMachine:
         s.disarm("4321")
         events = s.pull_events()
         assert [e.new_mode for e in events if isinstance(e, SecurityModeChanged)] == [
-            "armed_away", "armed_home", "disarmed"]
+            "armed_away",
+            "armed_home",
+            "disarmed",
+        ]
 
     def test_armed_home_ignores_motion_but_triggers_on_contact(self):
         s = SecuritySystem()
@@ -156,6 +159,7 @@ class TestSecurityDelays:
 
     def setup_method(self):
         from datetime import datetime, timedelta
+
         self.now = datetime(2026, 12, 13, 20, 0, 0)
         self.td = timedelta
         self.s = SecuritySystem(exit_delay_seconds=30, entry_delay_seconds=20, clock=lambda: self.now)
@@ -207,7 +211,7 @@ class TestSecurityDelays:
         assert self.s.mode == SecurityMode.PENDING
         self.advance(1)
         assert self.s.mode == SecurityMode.TRIGGERED
-        alarm = [e for e in self.s.pull_events() if isinstance(e, AlarmTriggered)][0]
+        alarm = next(e for e in self.s.pull_events() if isinstance(e, AlarmTriggered))
         assert alarm.device_id == "front"
 
     def test_smoke_never_waits(self):

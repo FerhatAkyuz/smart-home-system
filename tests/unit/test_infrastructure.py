@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from smarthome.domain.devices import Light, Thermostat
+from smarthome.domain.devices import Light
 from smarthome.domain.exceptions import UnknownDeviceTypeError
 from smarthome.domain.home import Room
 from smarthome.domain.users import Role, User
@@ -157,7 +157,9 @@ class TestSimulator:
         c.tick()
         c.tick()  # aynı dakika → tekrar yayınlanmaz
         assert c.devices.get("temp-salon").get("temperature") > before
-        assert c.devices.get("thermo-salon").get("current_temperature") == c.devices.get("temp-salon").get("temperature")
+        assert c.devices.get("thermo-salon").get("current_temperature") == c.devices.get("temp-salon").get(
+            "temperature"
+        )
         assert [t.hhmm for t in ticks] == ["21:59", "22:00"]
         assert len(c.energy.history()) == 1  # örnekleme artık kalp atışında (5 sn'de bir)
         assert c.devices.get("plug-tv").get("load_watts") > 0

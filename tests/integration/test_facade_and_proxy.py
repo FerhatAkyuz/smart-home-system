@@ -17,8 +17,9 @@ from smarthome.infrastructure.container import build_container
 @pytest.fixture
 def c():
     clock = {"now": datetime(2026, 12, 13, 23, 0)}
-    container = build_container(SettingsData(exit_delay_seconds=0, entry_delay_seconds=0),
-                                clock=lambda: clock["now"], simulator_seed=7)
+    container = build_container(
+        SettingsData(exit_delay_seconds=0, entry_delay_seconds=0), clock=lambda: clock["now"], simulator_seed=7
+    )
     container.clock = clock
     return container
 
@@ -105,8 +106,9 @@ class TestFacadeScenarios:
         admin.activate_scene("good-night")
         assert not any(d.get("power") for d in c.devices.list(device_type="light"))
         assert c.devices.get("lock-front").get("locked")
-        scene = admin.create_scene("Okuma", [{"device_id": "light-salon-lambader", "attribute": "brightness",
-                                              "value": 80}], icon="📖")
+        scene = admin.create_scene(
+            "Okuma", [{"device_id": "light-salon-lambader", "attribute": "brightness", "value": 80}], icon="📖"
+        )
         cap = admin.capture_scene("Anlık", ["light-salon", "thermo-salon"])
         assert {a["device_id"] for a in cap["actions"]} == {"light-salon", "thermo-salon"}
         dup = admin.duplicate_scene(scene["id"], "Okuma 2")
@@ -115,8 +117,9 @@ class TestFacadeScenarios:
 
     def test_rules_via_facade(self, c):
         admin = as_user(c, "admin-token")
-        rule = admin.create_rule({"name": "Test", "trigger": {"time": "08:00"},
-                                  "actions": [{"type": "energy_mode", "mode": "eco"}]})
+        rule = admin.create_rule(
+            {"name": "Test", "trigger": {"time": "08:00"}, "actions": [{"type": "energy_mode", "mode": "eco"}]}
+        )
         admin.run_rule(rule["id"])
         assert c.energy.current_mode == "eco"
         assert admin.set_rule_enabled(rule["id"], False)["enabled"] is False
@@ -154,7 +157,7 @@ class TestFacadeScenarios:
         admin = as_user(c, "admin-token")
         assert admin.set_energy_mode("away")["changes"] > 0
         assert admin.energy_report()["mode"] == "away"
-        assert [m for m in admin.energy_modes() if m["active"]][0]["key"] == "away"
+        assert next(m for m in admin.energy_modes() if m["active"])["key"] == "away"
         dash = admin.dashboard()
         assert dash["lights_on"] == 0 and dash["device_count"] == 24 and dash["active_rules"] == 6
         c.tick()
@@ -179,6 +182,7 @@ class TestFacadeScenarios:
 
 def test_alarm_delays_through_container_heartbeat():
     from datetime import timedelta
+
     clock = {"now": datetime(2026, 12, 13, 12, 0)}
     c = build_container(SettingsData(exit_delay_seconds=10, entry_delay_seconds=5), clock=lambda: clock["now"])
     admin = as_user(c, "admin-token")

@@ -27,8 +27,13 @@ class EventLog:
             return  # gürültü
         self._store.append(jsonable(event.to_dict()))
 
-    def recent(self, limit: int = 50, topic_prefix: str | None = None, device_id: str | None = None,
-               since: datetime | None = None) -> list[dict]:
+    def recent(
+        self,
+        limit: int = 50,
+        topic_prefix: str | None = None,
+        device_id: str | None = None,
+        since: datetime | None = None,
+    ) -> list[dict]:
         return self._store.query(limit=limit, topic_prefix=topic_prefix, device_id=device_id, since=since)
 
     def stats(self, since: datetime | None = None) -> dict[str, int]:
