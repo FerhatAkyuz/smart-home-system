@@ -122,6 +122,25 @@ class TestThermostat:
         assert t.power_consumption_watts() == 1.0
 
 
+    def test_hysteresis_prevents_flapping(self):
+        t = Thermostat("T")
+        t.update_current_temperature(21)
+        t.set_attribute("mode", "heat")
+        t.set_attribute("target_temperature", 21)
+        t.update_current_temperature(20.6)
+        assert not t.is_active and t.hvac_action == "idle"  # ölü bant içinde
+        t.update_current_temperature(20.4)
+        assert t.is_active and t.hvac_action == "heating"
+        t.update_current_temperature(20.9)
+        assert t.is_active  # hedefe ulaşana kadar devam eder
+        t.update_current_temperature(21.0)
+        assert not t.is_active
+        t.set_attribute("mode", "cool")
+        t.update_current_temperature(22)
+        assert t.hvac_action == "cooling"
+        assert t.to_dict()["hvac_action"] == "cooling"
+
+
 class TestDoorLock:
     def test_lock_unlock(self):
         lock = DoorLock("Ön Kapı")

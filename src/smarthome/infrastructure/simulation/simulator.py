@@ -84,11 +84,11 @@ class HomeSimulator:
             thermo = thermostats.get(sensor.room_id)
             if thermo is not None and thermo.is_active:
                 target = thermo.get("target_temperature")
-                rate = 0.15 if thermo.get("mode") == "eco" else 0.3
+                rate = 0.04 if thermo.get("mode") == "eco" else 0.08
                 temp += rate if target > temp else -rate
             else:
-                temp += (self.OUTSIDE_TEMP - temp) * 0.01
-            temp = round(temp + self._rng.uniform(-0.05, 0.05), 2)
+                temp += (self.OUTSIDE_TEMP - temp) * 0.002  # ısı kaybı
+            temp = round(temp + self._rng.uniform(-0.02, 0.02), 2)
             self._devices.report(sensor.id, "temperature", temp)
             humidity = min(100.0, max(20.0, sensor.get("humidity") + self._rng.uniform(-0.5, 0.5)))
             self._devices.report(sensor.id, "humidity", round(humidity, 1))

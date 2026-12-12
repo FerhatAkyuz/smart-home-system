@@ -62,6 +62,7 @@ class ThermoCoThermostatAdapter(Thermostat):
             self.client.put_setpoint(c_to_f(new))
         elif attribute == "mode":
             self.client.put_mode(ThermoCoCloudClient.MODE_MAP[new])
+        super()._after_change_hook(attribute, old, new)
 
     def refresh_from_cloud(self) -> None:
         """Buluttaki ortam sıcaklığını (°F) okuyup Celsius'a çevirerek günceller."""

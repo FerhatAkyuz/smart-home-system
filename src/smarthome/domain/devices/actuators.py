@@ -57,22 +57,57 @@ class Thermostat(Device):
         "current_temperature": AttributeSpec(float, writable=False, default=20.0),
     }
 
+    HYSTERESIS = 0.5  # °C — gerçek termostatlardaki "ölü bant"
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._direction = 0  # +1 ısıtıyor, -1 soğutuyor, 0 boşta
+        self._recompute_activity()
+
     def update_current_temperature(self, value: float) -> None:
         """Ortam sıcaklığı sensörden gelir; kullanıcı tarafından yazılamaz."""
         spec = self.ATTRIBUTES["current_temperature"]
         self._write("current_temperature", spec.coerce("current_temperature", value))
 
+    def _after_change_hook(self, attribute: str, old: Any, new: Any) -> None:
+        if attribute == "mode":
+            self._direction = 0
+        self._recompute_activity()
+
+    def _recompute_activity(self) -> None:
+        """Histerezisli kontrol: hedeften 0.5°C saptığında çalışır, hedefe ulaşınca durur.
+
+        Bu sayede cihaz hedef sıcaklık etrafında sürekli aç/kapa yapmaz.
+        """
+        mode = self._state["mode"]
+        diff = self._state["target_temperature"] - self._state["current_temperature"]
+        if mode == "off":
+            self._direction = 0
+            return
+        can_heat = mode in ("heat", "auto", "eco")
+        can_cool = mode in ("cool", "auto", "eco")
+        if self._direction > 0 and (diff <= 0 or not can_heat):
+            self._direction = 0
+        elif self._direction < 0 and (diff >= 0 or not can_cool):
+            self._direction = 0
+        if self._direction == 0:
+            if can_heat and diff > self.HYSTERESIS:
+                self._direction = 1
+            elif can_cool and diff < -self.HYSTERESIS:
+                self._direction = -1
+
     @property
     def is_active(self) -> bool:
-        mode = self._state["mode"]
-        if mode == "off":
-            return False
-        diff = self._state["target_temperature"] - self._state["current_temperature"]
-        if mode == "heat":
-            return diff > 0.5
-        if mode == "cool":
-            return diff < -0.5
-        return abs(diff) > 0.5
+        return self._direction != 0
+
+    @property
+    def hvac_action(self) -> str:
+        return {1: "heating", -1: "cooling", 0: "idle"}[self._direction]
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        data["hvac_action"] = self.hvac_action
+        return data
 
     def power_consumption_watts(self) -> float:
         if not self.online:
