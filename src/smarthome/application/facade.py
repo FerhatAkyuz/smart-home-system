@@ -66,7 +66,7 @@ class SmartHomeFacade:
 
     # ================================================================ kimlik
     def authenticate(self, token: str | None) -> User:
-        user = self._users.by_token(token or "")
+        user = self._users.by_token(token) if token else None
         if user is None:
             raise AuthenticationError("Geçersiz veya eksik erişim anahtarı")
         return user
@@ -291,9 +291,9 @@ class SmartHomeFacade:
             raise InvalidValueError(f"Geçersiz rol: {role}") from None
         if not name.strip():
             raise InvalidValueError("Kullanıcı adı boş olamaz")
-        user = User(id=secrets.token_hex(4), name=name.strip(), role=role_enum)
+        user, token = User.create(secrets.token_hex(4), name.strip(), role_enum)
         self._users.save(user)
-        return user.to_dict(include_token=True)
+        return {**user.to_dict(), "token": token}  # düz metin anahtar YALNIZCA bir kez gösterilir
 
     @requires(Permission.MANAGE_USERS)
     def delete_user(self, user_id: str) -> None:

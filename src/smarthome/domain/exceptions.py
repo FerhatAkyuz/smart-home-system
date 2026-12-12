@@ -71,6 +71,14 @@ class AuthenticationError(SmartHomeError):
     code = "AUTHENTICATION_FAILED"
 
 
+class RateLimitedError(SmartHomeError):
+    code = "RATE_LIMITED"
+
+    def __init__(self, message: str, retry_after: int):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
 class NothingToUndoError(SmartHomeError):
     code = "NOTHING_TO_UNDO"
 

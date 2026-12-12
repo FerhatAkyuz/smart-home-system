@@ -28,6 +28,11 @@ def run() -> None:
     if args.no_sim:
         settings.override(simulation=False)
 
+    exposed = args.host not in ("127.0.0.1", "localhost", "::1")
+    if exposed and (settings.admin_token == "admin-token" or settings.security_pin == "1234"):
+        print("⚠️  UYARI: Sunucu ağa açık ama varsayılan demo anahtarı/PIN kullanılıyor!\n"
+              "    SMARTHOME_ADMIN_TOKEN ve SMARTHOME_PIN ortam değişkenlerini değiştirin.")
+
     app = create_app(build_container(settings.data))
     print(f"\n🏠  Akıllı Ev paneli:  http://{args.host}:{args.port}")
     print(f"📘  API dokümantasyonu: http://{args.host}:{args.port}/docs")

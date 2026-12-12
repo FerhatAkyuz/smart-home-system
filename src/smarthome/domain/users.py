@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 
 
@@ -38,19 +40,35 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
 }
 
 
+def hash_token(token: str) -> str:
+    """Erişim anahtarının SHA-256 özeti. Anahtarın kendisi hiçbir yerde saklanmaz."""
+    return hashlib.sha256(f"smarthome-token::{token}".encode()).hexdigest()
+
+
 @dataclass
 class User:
+    """Kullanıcı. Erişim anahtarı yalnızca *hash* olarak tutulur (parolalar gibi).
+
+    Düz metin anahtar yalnızca oluşturulduğu anda bir kez döndürülür;
+    veritabanı sızsa bile anahtarlar ele geçirilemez.
+    """
+
     id: str
     name: str
     role: Role
-    token: str = field(default_factory=lambda: secrets.token_hex(16))
+    token_hash: str
+
+    @classmethod
+    def create(cls, user_id: str, name: str, role: Role, token: str | None = None) -> tuple["User", str]:
+        plain = token or secrets.token_urlsafe(24)
+        return cls(user_id, name, role, hash_token(plain)), plain
+
+    def verify_token(self, token: str) -> bool:
+        return hmac.compare_digest(self.token_hash, hash_token(token))
 
     def can(self, permission: Permission) -> bool:
         return permission in ROLE_PERMISSIONS[self.role]
 
-    def to_dict(self, include_token: bool = False) -> dict:
-        data = {"id": self.id, "name": self.name, "role": self.role.value,
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name, "role": self.role.value,
                 "permissions": sorted(p.value for p in ROLE_PERMISSIONS[self.role])}
-        if include_token:
-            data["token"] = self.token
-        return data

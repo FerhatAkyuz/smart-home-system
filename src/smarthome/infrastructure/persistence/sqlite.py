@@ -18,7 +18,7 @@ from pathlib import Path
 from smarthome.application.ports import DeviceRepository, KeyValueStore, RoomRepository, UserRepository
 from smarthome.domain.devices.base import Device
 from smarthome.domain.home import Room
-from smarthome.domain.users import Role, User
+from smarthome.domain.users import Role, User, hash_token
 from smarthome.infrastructure.factory import DeviceFactory
 
 SCHEMA = """
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS devices (
     room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL, online INTEGER NOT NULL, state TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, token TEXT NOT NULL UNIQUE
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE
 );
 CREATE TABLE IF NOT EXISTS kv (
     namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (namespace, key)
@@ -48,8 +48,19 @@ class SQLiteDatabase:
         self.conn = sqlite3.connect(self.path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
+        self._migrate_plaintext_tokens()
         self.conn.executescript(SCHEMA)
         self.lock = threading.RLock()
+
+    def _migrate_plaintext_tokens(self) -> None:
+        """v1.0 veritabanlarında düz metin 'token' sütununu hash'e dönüştürür."""
+        cols = [r[1] for r in self.conn.execute("PRAGMA table_info(users)").fetchall()]
+        if "token" not in cols:
+            return
+        with self.conn:
+            for user_id, token in self.conn.execute("SELECT id, token FROM users").fetchall():
+                self.conn.execute("UPDATE users SET token=? WHERE id=?", (hash_token(token), user_id))
+            self.conn.execute("ALTER TABLE users RENAME COLUMN token TO token_hash")
 
     def execute(self, sql: str, params: tuple = ()) -> sqlite3.Cursor:
         with self.lock, self.conn:
@@ -124,7 +135,7 @@ class SQLiteUserRepository(UserRepository):
 
     @staticmethod
     def _to_user(row: sqlite3.Row) -> User:
-        return User(id=row["id"], name=row["name"], role=Role(row["role"]), token=row["token"])
+        return User(id=row["id"], name=row["name"], role=Role(row["role"]), token_hash=row["token_hash"])
 
     def get(self, entity_id: str) -> User | None:
         rows = self._db.query("SELECT * FROM users WHERE id=?", (entity_id,))
@@ -134,14 +145,14 @@ class SQLiteUserRepository(UserRepository):
         return [self._to_user(r) for r in self._db.query("SELECT * FROM users ORDER BY rowid")]
 
     def by_token(self, token: str) -> User | None:
-        rows = self._db.query("SELECT * FROM users WHERE token=?", (token,))
+        rows = self._db.query("SELECT * FROM users WHERE token_hash=?", (hash_token(token),))
         return self._to_user(rows[0]) if rows else None
 
     def save(self, entity: User) -> None:
         self._db.execute(
-            "INSERT INTO users(id,name,role,token) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
-            "name=excluded.name, role=excluded.role, token=excluded.token",
-            (entity.id, entity.name, entity.role.value, entity.token),
+            "INSERT INTO users(id,name,role,token_hash) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
+            "name=excluded.name, role=excluded.role, token_hash=excluded.token_hash",
+            (entity.id, entity.name, entity.role.value, entity.token_hash),
         )
 
     def delete(self, entity_id: str) -> bool:

@@ -51,7 +51,7 @@ class RoomRepository(Repository[Room], ABC):
 
 class UserRepository(Repository[User], ABC):
     def by_token(self, token: str) -> User | None:
-        return next((u for u in self.list() if u.token == token), None)
+        return next((u for u in self.list() if u.verify_token(token)), None)
 
 
 class KeyValueStore(ABC):

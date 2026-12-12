@@ -140,13 +140,15 @@ class TestSecurityStateMachine:
 
 class TestUsers:
     def test_role_permissions(self):
-        admin = User("u1", "Ferhat", Role.ADMIN)
-        guest = User("u2", "Misafir", Role.GUEST)
+        admin, _ = User.create("u1", "Ferhat", Role.ADMIN)
+        guest, guest_token = User.create("u2", "Misafir", Role.GUEST)
         assert admin.can(Permission.MANAGE_USERS)
         assert guest.can(Permission.CONTROL_DEVICES)
         assert not guest.can(Permission.CONTROL_SECURITY_DEVICES)
-        assert "token" not in guest.to_dict()
-        assert "token" in guest.to_dict(include_token=True)
+        assert "token" not in guest.to_dict() and "token_hash" not in guest.to_dict()
+        assert guest_token not in guest.token_hash  # düz metin saklanmaz
+        assert guest.verify_token(guest_token) and not guest.verify_token("yanlış")
+        assert len(guest_token) >= 32  # rastgele, tahmin edilemez
 
 
 class TestSecurityDelays:

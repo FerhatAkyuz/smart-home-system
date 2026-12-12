@@ -31,6 +31,7 @@ X-API-Token: <token>              # veya
 | 409 | `DEVICE_OFFLINE`, `INVALID_TRANSITION`, `NOTHING_TO_UNDO`, `NOTHING_TO_REDO` |
 | 422 | `INVALID_VALUE`, `INVALID_ATTRIBUTE`, `READ_ONLY_ATTRIBUTE`, `UNKNOWN_DEVICE_TYPE`, `RULE_PARSE_ERROR` |
 | 423 | `SECURITY_LOCKED_OUT` |
+| 429 | `RATE_LIMITED` — 60 sn içinde 10 hatalı anahtar denemesi; `Retry-After` başlığı döner |
 
 ## Uç Noktalar (48)
 

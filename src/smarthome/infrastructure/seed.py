@@ -129,9 +129,10 @@ def seed_demo_home(c: "Container") -> None:
         d.pull_events()
         c.device_repo.save(d)
 
-    c.user_repo.save(User("u-admin", "Ferhat", Role.ADMIN, token=c.settings.admin_token))
-    c.user_repo.save(User("u-member", "Aile Üyesi", Role.MEMBER, token="member-token"))
-    c.user_repo.save(User("u-guest", "Misafir", Role.GUEST, token="guest-token"))
+    for user_id, name, role, token in (("u-admin", "Ferhat", Role.ADMIN, c.settings.admin_token),
+                                       ("u-member", "Aile Üyesi", Role.MEMBER, "member-token"),
+                                       ("u-guest", "Misafir", Role.GUEST, "guest-token")):
+        c.user_repo.save(User.create(user_id, name, role, token)[0])
 
     default_scenes(c.scenes)
     panic = c.scenes.builder("Panik").with_id("panic").icon("🚨").turn_on_all_lights() \

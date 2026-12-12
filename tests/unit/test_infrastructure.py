@@ -88,7 +88,7 @@ class TestSQLite:
         t.set_attribute("target_temperature", 23.5)
         devices.save(t)
         users, kv = SQLiteUserRepository(db), SQLiteKeyValueStore(db)
-        users.save(User("u1", "Ferhat", Role.ADMIN, token="tok"))
+        users.save(User.create("u1", "Ferhat", Role.ADMIN, token="tok")[0])
         kv.put("rules", "r1", {"name": "kural", "ç": "ü"})
         db.close()
 
@@ -113,7 +113,7 @@ class TestSQLite:
         devices.save(Light("L", room_id="mutfak", device_id="l"))
         assert rooms.delete("mutfak") and rooms.get("mutfak") is None
         assert devices.delete("l") and not devices.delete("l")
-        users.save(User("u", "x", Role.GUEST, token="t"))
+        users.save(User.create("u", "x", Role.GUEST, token="t")[0])
         assert users.get("u").name == "x" and users.list()
         assert users.delete("u") and users.get("u") is None and users.by_token("t") is None
         kv.put("n", "k", {"a": 1})

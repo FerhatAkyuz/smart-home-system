@@ -146,6 +146,7 @@ flowchart LR
 | NFR-02 | **Test edilebilirlik** | İş mantığı framework'ten bağımsız test edilebilmeli; kapsama ≥ %90. | Hexagonal mimari, DI; **%98** kapsama, 145+ test |
 | NFR-03 | **Değiştirilebilirlik** | Kalıcılık teknolojisi tek satırla değiştirilebilmelidir. | Repository portları, composition root |
 | NFR-04 | **Güvenlik** | PIN düz metin saklanmamalı; zamanlama saldırısına dayanıklı karşılaştırma yapılmalı. | SHA-256 + `hmac.compare_digest` |
+| NFR-04b | **Güvenlik** | Erişim anahtarları düz metin saklanmamalı; kaba kuvvet denemeleri sınırlanmalı. | SHA-256 token hash, `AuthRateLimiter` (429), güvenlik başlıkları + CSP (v1.1) |
 | NFR-05 | **Güvenlik** | Yetkisiz işlem sunum katmanında unutulamamalıdır. | API yalnızca `AuthorizationProxy` görür |
 | NFR-06 | **Dayanıklılık** | Bir olay işleyicisinin hatası diğerlerini etkilememeli; sonsuz kural döngüsü sistemi kilitlememelidir. | EventBus hata izolasyonu + `max_cascade` |
 | NFR-07 | **Dayanıklılık** | Sahnedeki tek bir çevrimdışı cihaz tüm sahneyi bozmamalıdır. | `MacroCommand(best_effort=True)` |

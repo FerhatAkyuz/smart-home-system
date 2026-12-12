@@ -7,15 +7,22 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from smarthome import __version__
+from smarthome.api.dependencies import authenticate
 from smarthome.api.errors import install_error_handlers
+from smarthome.api.security import (
+    CONTENT_SECURITY_POLICY,
+    CSP_EXEMPT_PREFIXES,
+    SECURITY_HEADERS,
+    AuthRateLimiter,
+)
 from smarthome.api.routers import automation, devices, system
 from smarthome.api.websocket import WebSocketBroadcaster
-from smarthome.domain.exceptions import AuthenticationError
+from smarthome.domain.exceptions import AuthenticationError, RateLimitedError
 from smarthome.infrastructure.config import Settings
 from smarthome.infrastructure.container import Container, build_container
 
@@ -58,16 +65,25 @@ def create_app(container: Container | None = None, start_simulation: bool | None
     app = FastAPI(title="Akıllı Ev API", version=__version__, description=DESCRIPTION, lifespan=lifespan)
     app.state.container = container
     app.state.broadcaster = broadcaster
+    app.state.auth_limiter = AuthRateLimiter()
     install_error_handlers(app)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if not request.url.path.startswith(CSP_EXEMPT_PREFIXES):
+            response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        return response
     for module in (devices, automation, system):
         app.include_router(module.router)
 
     @app.websocket("/ws")
     async def events_socket(ws: WebSocket) -> None:
-        token = ws.query_params.get("token")
         try:
-            user = container.facade.authenticate(token)
-        except AuthenticationError:
+            user = authenticate(ws, container, ws.query_params.get("token"))  # type: ignore[arg-type]
+        except (AuthenticationError, RateLimitedError):
             await ws.close(code=4401)
             return
         await ws.accept()
