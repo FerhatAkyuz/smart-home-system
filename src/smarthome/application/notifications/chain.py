@@ -197,6 +197,9 @@ class NotificationService:
     def _on_security_mode(self, event: DomainEvent) -> None:
         assert isinstance(event, SecurityModeChanged)
         labels = {"disarmed": "devre dışı", "armed_home": "kurulu (evde)",
-                  "armed_away": "kurulu (dışarıda)", "triggered": "ALARM"}
-        if event.new_mode != "triggered":
+                  "armed_away": "kurulu (dışarıda)", "arming": "kuruluyor (çıkış süresi başladı)",
+                  "triggered": "ALARM"}
+        if event.new_mode == "pending":
+            self.notify("⏳ Giriş algılandı", "Alarm çalmadan önce PIN ile devre dışı bırakın", Severity.WARNING)
+        elif event.new_mode != "triggered":
             self.notify("Güvenlik modu", f"Alarm sistemi {labels.get(event.new_mode, event.new_mode)}", Severity.INFO)

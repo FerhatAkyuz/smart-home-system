@@ -284,23 +284,31 @@ için yalnızca yeni bir sınıf kaydedilir.
 (evdeyken iç hareket normal, dışarıdayken izinsiz giriş). `if mode == ...`
 blokları her yeni durumda tüm metotlara dağılır.
 
-**Çözüm:** Her durum ayrı bir sınıftır (`DisarmedState`, `ArmedHomeState`,
-`ArmedAwayState`, `TriggeredState`); `SecuritySystem` davranışı mevcut
+**Çözüm:** Her durum ayrı bir sınıftır (`DisarmedState`, `ArmingState`,
+`ArmedHomeState`, `ArmedAwayState`, `PendingState`, `TriggeredState`); `SecuritySystem` davranışı mevcut
 duruma devreder. Geçersiz geçişler (ör. alarm çalarken kurma) temel
-sınıfta reddedilir.
+sınıfta reddedilir. Zamana bağlı durumlar (`ArmingState`, `PendingState`)
+bitiş zamanını kendileri tutar ve `on_tick` kancasıyla süre dolunca geçiş
+yapar; context yalnızca `tick()` çağrısını iletir.
 
 ```mermaid
 stateDiagram-v2
     [*] --> DISARMED
-    DISARMED --> ARMED_HOME : arm_home(pin)
-    DISARMED --> ARMED_AWAY : arm_away(pin)
+    DISARMED --> ARMING : arm_home / arm_away (pin)
+    ARMING --> ARMED_HOME : çıkış süresi doldu (hedef=evde)
+    ARMING --> ARMED_AWAY : çıkış süresi doldu (hedef=dışarıda)
+    ARMING --> DISARMED : disarm(pin)
     ARMED_HOME --> ARMED_AWAY : arm_away(pin)
     ARMED_AWAY --> ARMED_HOME : arm_home(pin)
-    ARMED_HOME --> TRIGGERED : kapı/pencere açıldı
-    ARMED_AWAY --> TRIGGERED : hareket ∨ kapı/pencere
-    DISARMED --> TRIGGERED : duman
+    ARMED_HOME --> PENDING : kapı/pencere açıldı
+    ARMED_AWAY --> PENDING : hareket ∨ kapı/pencere
+    PENDING --> TRIGGERED : giriş süresi doldu
+    PENDING --> DISARMED : disarm(pin) zamanında
+    DISARMED --> TRIGGERED : duman (gecikmesiz)
+    ARMING --> TRIGGERED : duman
     ARMED_HOME --> TRIGGERED : duman
     ARMED_AWAY --> TRIGGERED : duman
+    PENDING --> TRIGGERED : duman
     ARMED_HOME --> DISARMED : disarm(pin)
     ARMED_AWAY --> DISARMED : disarm(pin)
     TRIGGERED --> DISARMED : disarm(pin)

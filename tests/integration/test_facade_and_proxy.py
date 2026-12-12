@@ -17,7 +17,8 @@ from smarthome.infrastructure.container import build_container
 @pytest.fixture
 def c():
     clock = {"now": datetime(2026, 12, 13, 23, 0)}
-    container = build_container(SettingsData(), clock=lambda: clock["now"], simulator_seed=7)
+    container = build_container(SettingsData(exit_delay_seconds=0, entry_delay_seconds=0),
+                                clock=lambda: clock["now"], simulator_seed=7)
     container.clock = clock
     return container
 
@@ -174,3 +175,22 @@ class TestFacadeScenarios:
             admin.create_user(" ", "guest")
         n = admin.send_notification("Merhaba", "Test", "warning")
         assert "push" in n["delivered_via"]
+
+
+def test_alarm_delays_through_container_heartbeat():
+    from datetime import timedelta
+    clock = {"now": datetime(2026, 12, 13, 12, 0)}
+    c = build_container(SettingsData(exit_delay_seconds=10, entry_delay_seconds=5), clock=lambda: clock["now"])
+    admin = as_user(c, "admin-token")
+    assert admin.arm_security("away", "1234")["mode"] == "arming"
+    clock["now"] += timedelta(seconds=10)
+    c.tick()
+    assert admin.security_status()["mode"] == "armed_away"
+    c.devices.report("motion-salon", "motion", True)
+    status = admin.security_status()
+    assert status["mode"] == "pending" and status["seconds_remaining"] == 5
+    assert admin.notifications()["items"][0]["title"] == "⏳ Giriş algılandı"
+    clock["now"] += timedelta(seconds=5)
+    c.tick()
+    assert admin.security_status()["mode"] == "triggered"
+    assert c.devices.get("camera-bahce").get("recording")  # panik sahnesi gecikmeden sonra

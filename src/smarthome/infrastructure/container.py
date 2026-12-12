@@ -68,6 +68,10 @@ class Container:
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
+    def tick(self) -> None:
+        """Kalp atışı: simülasyondan bağımsız olarak her saniye çağrılır."""
+        self.security.tick()
+
 
 def build_container(
     settings: SettingsData | None = None,
@@ -103,7 +107,10 @@ def build_container(
     event_log = EventLog(bus)
     scenes = SceneService(store, devices, invoker, bus)
     energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh)
-    security = SecurityService(SecuritySystem(pin=settings.security_pin), bus)
+    security = SecurityService(SecuritySystem(pin=settings.security_pin,
+                                              exit_delay_seconds=settings.exit_delay_seconds,
+                                              entry_delay_seconds=settings.entry_delay_seconds,
+                                              clock=clock), bus)
 
     channels = {"push": push_channel(), "email": email_channel(), "sms": sms_channel()}
     inbox = InboxHandler()

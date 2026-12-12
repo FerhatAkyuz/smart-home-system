@@ -57,6 +57,11 @@ class SecurityService:
         finally:
             self._flush()
 
+    def tick(self) -> None:
+        """Gecikmeli durumların (ARMING / PENDING) süresini kontrol eder."""
+        self._system.tick()
+        self._flush()
+
     def reset_lockout(self) -> dict:
         self._system.admin_reset_lockout()
         return self.status()

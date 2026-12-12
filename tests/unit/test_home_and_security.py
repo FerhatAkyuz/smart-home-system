@@ -147,3 +147,74 @@ class TestUsers:
         assert not guest.can(Permission.CONTROL_SECURITY_DEVICES)
         assert "token" not in guest.to_dict()
         assert "token" in guest.to_dict(include_token=True)
+
+
+class TestSecurityDelays:
+    """Çıkış (ARMING) ve giriş (PENDING) gecikmeleri."""
+
+    def setup_method(self):
+        from datetime import datetime, timedelta
+        self.now = datetime(2026, 12, 13, 20, 0, 0)
+        self.td = timedelta
+        self.s = SecuritySystem(exit_delay_seconds=30, entry_delay_seconds=20, clock=lambda: self.now)
+
+    def advance(self, seconds):
+        self.now += self.td(seconds=seconds)
+        self.s.tick()
+
+    def test_exit_delay_then_armed(self):
+        self.s.arm_away("1234")
+        assert self.s.mode == SecurityMode.ARMING
+        assert self.s.to_dict()["target_mode"] == "armed_away"
+        assert self.s.seconds_remaining() == 30
+        self.s.handle_sensor("contact_sensor", True)  # evden çıkarken kapı açıldı
+        assert self.s.mode == SecurityMode.ARMING
+        self.advance(29)
+        assert self.s.mode == SecurityMode.ARMING and self.s.seconds_remaining() == 1
+        self.advance(1)
+        assert self.s.mode == SecurityMode.ARMED_AWAY
+        assert self.s.seconds_remaining() is None
+
+    def test_arming_target_can_change_and_be_cancelled(self):
+        self.s.arm_away("1234")
+        self.s.arm_home("1234")
+        self.advance(30)
+        assert self.s.mode == SecurityMode.ARMED_HOME
+        self.s.disarm("1234")
+        self.s.arm_home("1234")
+        self.s.disarm("1234")
+        self.advance(60)
+        assert self.s.mode == SecurityMode.DISARMED
+
+    def test_entry_delay_disarm_in_time_prevents_alarm(self):
+        self.s.arm_away("1234")
+        self.advance(30)
+        self.s.pull_events()
+        self.s.handle_sensor("contact_sensor", True, "front")
+        assert self.s.mode == SecurityMode.PENDING and self.s.is_armed
+        self.advance(10)
+        self.s.disarm("1234")
+        assert self.s.mode == SecurityMode.DISARMED
+        assert not any(isinstance(e, AlarmTriggered) for e in self.s.pull_events())
+
+    def test_entry_delay_expires_into_alarm(self):
+        self.s.arm_home("1234")
+        self.advance(30)
+        self.s.handle_sensor("contact_sensor", True, "front")
+        self.advance(19)
+        assert self.s.mode == SecurityMode.PENDING
+        self.advance(1)
+        assert self.s.mode == SecurityMode.TRIGGERED
+        alarm = [e for e in self.s.pull_events() if isinstance(e, AlarmTriggered)][0]
+        assert alarm.device_id == "front"
+
+    def test_smoke_never_waits(self):
+        self.s.arm_away("1234")
+        self.s.handle_sensor("smoke_detector", True)
+        assert self.s.mode == SecurityMode.TRIGGERED
+        self.s.disarm("1234")
+        self.s.arm_away("1234")
+        self.advance(30)
+        self.s.handle_sensor("motion_sensor", True)
+        self.s.handle_sensor("smoke_detector", True)  # beklemedeyken yangın
+        assert self.s.mode == SecurityMode.TRIGGERED

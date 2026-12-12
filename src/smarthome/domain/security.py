@@ -1,21 +1,34 @@
 """Alarm/Güvenlik sistemi — State deseni.
 
+Gerçek alarm panellerindeki gibi iki gecikme vardır:
+
+* **Çıkış gecikmesi (ARMING):** Alarm kurulduktan sonra evden çıkmak için
+  süre tanınır; bu sürede kapı açılması alarm tetiklemez.
+* **Giriş gecikmesi (PENDING):** Kurulu sistemde izinsiz giriş algılanınca
+  alarm hemen çalmaz; ev sahibine PIN girmesi için süre tanınır. Süre
+  dolarsa TRIGGERED olur.
+
+Duman her durumda gecikmesiz alarm tetikler.
+
 Durum diyagramı::
 
-                 arm_home()                    arm_away()
-    ┌──────────┐ ─────────► ┌────────────┐   ┌────────────┐
-    │ DISARMED │            │ ARMED_HOME │   │ ARMED_AWAY │
-    └──────────┘ ◄───────── └────────────┘   └────────────┘
-         ▲  ▲      disarm(pin)    │ kapı/pencere     │ hareket veya
-         │  │                     ▼ açıldı           ▼ kapı/pencere
-         │  │                ┌───────────┐ ◄─────────┘
-         │  └─ disarm(pin) ─ │ TRIGGERED │ ◄── duman (her durumda)
-         │                   └───────────┘
-         └─ disarm(pin) ── (her durumdan)
+                  arm(pin)            süre doldu
+    ┌──────────┐ ─────────► ┌────────┐ ─────────► ┌────────────┐
+    │ DISARMED │            │ ARMING │            │ ARMED_HOME │
+    │          │ ◄───────── └────────┘            │ ARMED_AWAY │
+    └──────────┘  disarm(pin)                     └────────────┘
+       ▲  ▲  ▲                                      │ izinsiz giriş
+       │  │  │  disarm(pin)   ┌─────────┐ ◄─────────┘
+       │  │  └─────────────── │ PENDING │
+       │  │                   └─────────┘
+       │  │                        │ süre doldu
+       │  │   disarm(pin)    ┌───────────┐
+       │  └───────────────── │ TRIGGERED │ ◄── duman (her durumda, gecikmesiz)
+       │                     └───────────┘
 
 Her durum, ``SecurityState`` arayüzünü uygulayan ayrı bir sınıftır.
 ``SecuritySystem`` (context) davranışı mevcut durum nesnesine devreder;
-böylece büyük ``if/elif`` blokları yerine polimorfizm kullanılır.
+zaman ilerlemesi ``tick()`` ile durum nesnesine iletilir.
 """
 
 from __future__ import annotations
@@ -23,7 +36,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 from abc import ABC, abstractmethod
+from datetime import datetime, timedelta
 from enum import Enum
+from typing import Callable
 
 from smarthome.domain.events import AlarmTriggered, DomainEvent, SecurityModeChanged
 from smarthome.domain.exceptions import (
@@ -35,13 +50,16 @@ from smarthome.domain.exceptions import (
 
 class SecurityMode(str, Enum):
     DISARMED = "disarmed"
+    ARMING = "arming"
     ARMED_HOME = "armed_home"
     ARMED_AWAY = "armed_away"
+    PENDING = "pending"
     TRIGGERED = "triggered"
 
 
 class SecurityState(ABC):
     mode: SecurityMode
+    deadline: datetime | None = None
 
     def arm_home(self, ctx: "SecuritySystem") -> None:
         raise InvalidTransitionError(f"{self.mode.value} durumundan ARMED_HOME'a geçilemez")
@@ -51,6 +69,9 @@ class SecurityState(ABC):
 
     def disarm(self, ctx: "SecuritySystem") -> None:
         ctx._transition(DisarmedState())
+
+    def on_tick(self, ctx: "SecuritySystem", now: datetime) -> None:
+        """Zamana bağlı durumlar (ARMING, PENDING) bu kancayı ezer."""
 
     @abstractmethod
     def on_sensor(self, ctx: "SecuritySystem", sensor_type: str, active: bool, device_id: str | None) -> None:
@@ -63,17 +84,44 @@ class SecurityState(ABC):
         return False
 
 
+def _armed_state(target: SecurityMode) -> SecurityState:
+    return ArmedHomeState() if target == SecurityMode.ARMED_HOME else ArmedAwayState()
+
+
 class DisarmedState(SecurityState):
     mode = SecurityMode.DISARMED
 
     def arm_home(self, ctx: "SecuritySystem") -> None:
-        ctx._transition(ArmedHomeState())
+        ctx._begin_arming(SecurityMode.ARMED_HOME)
 
     def arm_away(self, ctx: "SecuritySystem") -> None:
-        ctx._transition(ArmedAwayState())
+        ctx._begin_arming(SecurityMode.ARMED_AWAY)
 
     def disarm(self, ctx: "SecuritySystem") -> None:
         pass  # zaten devre dışı
+
+    def on_sensor(self, ctx, sensor_type, active, device_id) -> None:
+        self._handle_smoke(ctx, sensor_type, active, device_id)
+
+
+class ArmingState(SecurityState):
+    """Çıkış gecikmesi: evden çıkarken kapı açılması alarm tetiklemez."""
+
+    mode = SecurityMode.ARMING
+
+    def __init__(self, target: SecurityMode, deadline: datetime) -> None:
+        self.target = target
+        self.deadline = deadline
+
+    def arm_home(self, ctx: "SecuritySystem") -> None:
+        self.target = SecurityMode.ARMED_HOME  # hedef değişir, süre korunur
+
+    def arm_away(self, ctx: "SecuritySystem") -> None:
+        self.target = SecurityMode.ARMED_AWAY
+
+    def on_tick(self, ctx: "SecuritySystem", now: datetime) -> None:
+        if self.deadline is not None and now >= self.deadline:
+            ctx._transition(_armed_state(self.target))
 
     def on_sensor(self, ctx, sensor_type, active, device_id) -> None:
         self._handle_smoke(ctx, sensor_type, active, device_id)
@@ -91,7 +139,7 @@ class ArmedHomeState(SecurityState):
         if self._handle_smoke(ctx, sensor_type, active, device_id):
             return
         if sensor_type == "contact_sensor" and active:
-            ctx._trigger("Kurulu (evde) moddayken kapı/pencere açıldı", device_id)
+            ctx._intrusion("Kurulu (evde) moddayken kapı/pencere açıldı", device_id)
 
 
 class ArmedAwayState(SecurityState):
@@ -106,7 +154,25 @@ class ArmedAwayState(SecurityState):
         if self._handle_smoke(ctx, sensor_type, active, device_id):
             return
         if sensor_type in ("motion_sensor", "contact_sensor") and active:
-            ctx._trigger("Kurulu (dışarıda) moddayken izinsiz giriş algılandı", device_id)
+            ctx._intrusion("Kurulu (dışarıda) moddayken izinsiz giriş algılandı", device_id)
+
+
+class PendingState(SecurityState):
+    """Giriş gecikmesi: PIN girilmezse süre sonunda alarm çalar."""
+
+    mode = SecurityMode.PENDING
+
+    def __init__(self, reason: str, device_id: str | None, deadline: datetime) -> None:
+        self.reason = reason
+        self.device_id = device_id
+        self.deadline = deadline
+
+    def on_tick(self, ctx: "SecuritySystem", now: datetime) -> None:
+        if self.deadline is not None and now >= self.deadline:
+            ctx._trigger(self.reason, self.device_id)
+
+    def on_sensor(self, ctx, sensor_type, active, device_id) -> None:
+        self._handle_smoke(ctx, sensor_type, active, device_id)  # yangın beklemez
 
 
 class TriggeredState(SecurityState):
@@ -125,12 +191,21 @@ class SecuritySystem:
 
     MAX_FAILED_ATTEMPTS = 3
 
-    def __init__(self, pin: str = "1234") -> None:
+    def __init__(
+        self,
+        pin: str = "1234",
+        exit_delay_seconds: int = 0,
+        entry_delay_seconds: int = 0,
+        clock: Callable[[], datetime] = datetime.now,
+    ) -> None:
         self._state: SecurityState = DisarmedState()
         self._pin_hash = _hash_pin(pin)
         self._failed_attempts = 0
         self._locked_out = False
         self._pending_events: list[DomainEvent] = []
+        self.exit_delay_seconds = max(0, exit_delay_seconds)
+        self.entry_delay_seconds = max(0, entry_delay_seconds)
+        self._clock = clock
         self.last_alarm_reason: str | None = None
 
     # ---------------------------------------------------------------- sorgular
@@ -140,11 +215,17 @@ class SecuritySystem:
 
     @property
     def is_armed(self) -> bool:
-        return self.mode in (SecurityMode.ARMED_HOME, SecurityMode.ARMED_AWAY)
+        return self.mode in (SecurityMode.ARMED_HOME, SecurityMode.ARMED_AWAY, SecurityMode.PENDING)
 
     @property
     def locked_out(self) -> bool:
         return self._locked_out
+
+    def seconds_remaining(self) -> int | None:
+        deadline = self._state.deadline
+        if deadline is None:
+            return None
+        return max(0, int((deadline - self._clock()).total_seconds() + 0.999))
 
     # ---------------------------------------------------------------- komutlar
     def arm_home(self, pin: str) -> None:
@@ -162,6 +243,10 @@ class SecuritySystem:
 
     def handle_sensor(self, sensor_type: str, active: bool, device_id: str | None = None) -> None:
         self._state.on_sensor(self, sensor_type, active, device_id)
+
+    def tick(self) -> None:
+        """Zamanı ilerletir; süresi dolan ARMING/PENDING durumları geçiş yapar."""
+        self._state.on_tick(self, self._clock())
 
     def change_pin(self, old_pin: str, new_pin: str) -> None:
         self._verify(old_pin)
@@ -185,6 +270,21 @@ class SecuritySystem:
             raise InvalidPinError("Hatalı PIN")
         self._failed_attempts = 0
 
+    def _begin_arming(self, target: SecurityMode) -> None:
+        if self.exit_delay_seconds == 0:
+            self._transition(_armed_state(target))
+        else:
+            deadline = self._clock() + timedelta(seconds=self.exit_delay_seconds)
+            self._transition(ArmingState(target, deadline))
+
+    def _intrusion(self, reason: str, device_id: str | None) -> None:
+        if self.entry_delay_seconds == 0:
+            self._trigger(reason, device_id)
+        else:
+            deadline = self._clock() + timedelta(seconds=self.entry_delay_seconds)
+            self.last_alarm_reason = reason
+            self._transition(PendingState(reason, device_id, deadline))
+
     def _transition(self, new_state: SecurityState) -> None:
         old = self._state.mode
         self._state = new_state
@@ -204,9 +304,14 @@ class SecuritySystem:
         return events
 
     def to_dict(self) -> dict:
+        target = getattr(self._state, "target", None)
         return {
             "mode": self.mode.value,
             "armed": self.is_armed,
             "locked_out": self._locked_out,
             "last_alarm_reason": self.last_alarm_reason,
+            "target_mode": target.value if target else None,
+            "seconds_remaining": self.seconds_remaining(),
+            "exit_delay_seconds": self.exit_delay_seconds,
+            "entry_delay_seconds": self.entry_delay_seconds,
         }

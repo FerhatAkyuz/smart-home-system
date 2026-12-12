@@ -162,15 +162,17 @@
                 <button id="disarm" class="danger">🔓 Devre Dışı</button>
               </div>
               <button id="reset-lockout" class="ghost admin-only">Kilitlenmeyi Sıfırla</button>
-              <p class="muted">Demo PIN: 1234</p>
+              <p class="muted">Demo PIN: 1234 · Çıkış gecikmesi 30 sn · Giriş gecikmesi 20 sn</p>
             </div>
           </div>
           <div class="card">
             <h3>Durum Makinesi</h3>
             <div class="state-machine" id="state-machine">
               <div data-state="disarmed">DISARMED</div>
+              <div data-state="arming">ARMING<br><small>çıkış gecikmesi</small></div>
               <div data-state="armed_home">ARMED_HOME</div>
               <div data-state="armed_away">ARMED_AWAY</div>
+              <div data-state="pending">PENDING<br><small>giriş gecikmesi</small></div>
               <div data-state="triggered">TRIGGERED</div>
             </div>
             <h3>Senaryo Simülasyonu</h3>

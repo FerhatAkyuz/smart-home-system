@@ -37,12 +37,22 @@ def create_app(container: Container | None = None, start_simulation: bool | None
     broadcaster = WebSocketBroadcaster(container.bus)
     simulate = container.settings.simulation if start_simulation is None else start_simulation
 
+    async def heartbeat() -> None:
+        while True:
+            try:
+                container.tick()
+            except Exception:  # noqa: BLE001
+                logger.exception("Kalp atışı hatası")
+            await asyncio.sleep(1)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         broadcaster.bind_loop(asyncio.get_running_loop())
+        beat = asyncio.get_running_loop().create_task(heartbeat())
         if simulate:
             container.simulator.start(container.settings.tick_seconds)
         yield
+        beat.cancel()
         await container.simulator.stop()
 
     app = FastAPI(title="Akıllı Ev API", version=__version__, description=DESCRIPTION, lifespan=lifespan)

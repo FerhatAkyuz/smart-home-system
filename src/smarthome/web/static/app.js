@@ -13,8 +13,8 @@ const TYPE_LABELS = {
   temperature_sensor: "Sıcaklık Sensörü", smoke_detector: "Duman Dedektörü", contact_sensor: "Kapı/Pencere Sensörü",
 };
 const SECURITY_LABELS = {
-  disarmed: ["🔓", "Devre Dışı"], armed_home: ["🏠", "Kurulu · Evde"],
-  armed_away: ["🛡️", "Kurulu · Dışarıda"], triggered: ["🚨", "ALARM!"],
+  disarmed: ["🔓", "Devre Dışı"], arming: ["⏱️", "Kuruluyor"], armed_home: ["🏠", "Kurulu · Evde"],
+  armed_away: ["🛡️", "Kurulu · Dışarıda"], pending: ["⏳", "PIN Bekleniyor"], triggered: ["🚨", "ALARM!"],
 };
 const RULE_EXAMPLE = {
   name: "Akşam salon ışığı",
@@ -138,8 +138,9 @@ async function refreshDashboard() {
 function renderSecurityBadge(sec) {
   const [icon, label] = SECURITY_LABELS[sec.mode] || ["?", sec.mode];
   const b = $("#security-badge");
-  b.textContent = `${icon} ${label}`;
-  b.className = "badge " + (sec.mode === "triggered" ? "triggered" : sec.armed ? "armed" : "");
+  const left = sec.seconds_remaining != null ? ` · ${sec.seconds_remaining} sn` : "";
+  b.textContent = `${icon} ${label}${left}`;
+  b.className = "badge " + (["triggered", "pending"].includes(sec.mode) ? "triggered" : sec.armed ? "armed" : "");
 }
 
 // ------------------------------------------------------------ görünümler
@@ -393,7 +394,9 @@ async function renderSecurity() {
   const s = await api("/api/security");
   const [icon, label] = SECURITY_LABELS[s.mode];
   $("#security-icon").textContent = icon;
-  $("#security-mode").textContent = label + (s.locked_out ? " · KİLİTLİ" : "");
+  const countdown = s.seconds_remaining != null
+    ? ` · ${s.seconds_remaining} sn${s.mode === "arming" ? ` sonra ${s.target_mode === "armed_home" ? "evde" : "dışarıda"} kurulacak` : " içinde PIN girin"}` : "";
+  $("#security-mode").textContent = label + countdown + (s.locked_out ? " · KİLİTLİ" : "");
   $("#security-reason").textContent = s.last_alarm_reason || "";
   $$("#state-machine div").forEach((d) => d.classList.toggle("current", d.dataset.state === s.mode));
   renderSecurityBadge(s);
@@ -481,6 +484,17 @@ async function handleEvent(e) {
   }
   scheduleRefresh();
 }
+
+// Geri sayım sürerken güvenlik durumunu saniyede bir yenile
+setInterval(async () => {
+  if (!state.token || !state.me) return;
+  const badge = $("#security-badge").textContent;
+  if (!badge.includes(" sn")) return;
+  try {
+    if (state.view === "security") await renderSecurity();
+    else renderSecurityBadge(await api("/api/security"));
+  } catch { /* yoksay */ }
+}, 1000);
 
 // Güç grafiği: her 5 sn'de geçmişi çek
 setInterval(async () => {

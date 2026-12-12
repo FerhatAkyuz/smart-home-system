@@ -14,6 +14,8 @@ Ayarlar ortam değişkenlerinden bir kez okunur ve süreç boyunca tek bir
 | SMARTHOME_PIN              | 1234              | Alarm PIN'i                           |
 | SMARTHOME_ADMIN_TOKEN      | admin-token       | Demo yönetici anahtarı                |
 | SMARTHOME_SEED             | 1                 | Örnek ev verisi yüklensin mi          |
+| SMARTHOME_EXIT_DELAY       | 30                | Alarm çıkış gecikmesi (sn)            |
+| SMARTHOME_ENTRY_DELAY      | 20                | Alarm giriş gecikmesi (sn)            |
 """
 
 from __future__ import annotations
@@ -50,6 +52,8 @@ class SettingsData:
     security_pin: str = "1234"
     admin_token: str = "admin-token"
     seed: bool = True
+    exit_delay_seconds: int = 30
+    entry_delay_seconds: int = 20
 
     @classmethod
     def from_env(cls) -> "SettingsData":
@@ -63,6 +67,8 @@ class SettingsData:
             security_pin=env.get("SMARTHOME_PIN", cls.security_pin),
             admin_token=env.get("SMARTHOME_ADMIN_TOKEN", cls.admin_token),
             seed=_bool(env.get("SMARTHOME_SEED", "1")),
+            exit_delay_seconds=int(env.get("SMARTHOME_EXIT_DELAY", cls.exit_delay_seconds)),
+            entry_delay_seconds=int(env.get("SMARTHOME_ENTRY_DELAY", cls.entry_delay_seconds)),
         )
 
 
