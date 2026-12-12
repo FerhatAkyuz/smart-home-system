@@ -150,8 +150,12 @@ class TestSimulator:
         c.bus.subscribe("clock.ticked", ticks.append)
         for _ in range(5):
             c.simulator.tick()
+        assert ticks == []  # saat artık simülatöre bağlı değil (Scheduler'ın işi)
+        c.tick()
         clock["now"] = datetime(2026, 12, 13, 22, 0)
         c.simulator.tick()
+        c.tick()
+        c.tick()  # aynı dakika → tekrar yayınlanmaz
         assert c.devices.get("temp-salon").get("temperature") > before
         assert c.devices.get("thermo-salon").get("current_temperature") == c.devices.get("temp-salon").get("temperature")
         assert [t.hhmm for t in ticks] == ["21:59", "22:00"]

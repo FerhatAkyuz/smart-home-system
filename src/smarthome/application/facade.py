@@ -23,6 +23,7 @@ from smarthome.application.event_log import EventLog
 from smarthome.application.notifications import NotificationService
 from smarthome.application.ports import DeviceFactoryPort, UserRepository
 from smarthome.application.scenes import SceneService
+from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.domain.devices.base import Device
 from smarthome.domain.exceptions import AuthenticationError, InvalidValueError
@@ -46,7 +47,9 @@ class SmartHomeFacade:
         notifications: NotificationService,
         users: UserRepository,
         event_log: EventLog,
+        scheduler: Scheduler,
     ) -> None:
+        self._scheduler = scheduler
         self.home_name = home_name
         self._devices = devices
         self._rooms = rooms
@@ -207,6 +210,14 @@ class SmartHomeFacade:
     @requires(Permission.MANAGE_AUTOMATIONS)
     def delete_rule(self, rule_id: str) -> None:
         self._rules.delete(rule_id)
+        self._scheduler.cancel_prefix(f"rule:{rule_id}:")
+
+    def list_timers(self) -> list[dict]:
+        return self._scheduler.pending()
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def cancel_timer(self, key: str) -> dict:
+        return {"cancelled": self._scheduler.cancel(key)}
 
     @requires(Permission.MANAGE_AUTOMATIONS)
     def run_rule(self, rule_id: str) -> dict:

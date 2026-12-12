@@ -53,14 +53,16 @@ RULES = [
     {
         "id": "night-entry-light",
         "name": "Gece giriş ışığı",
-        "description": "Gece saatlerinde girişte hareket algılanınca ışığı kısık aç.",
+        "description": "Gece girişte hareket olunca ışığı kısık aç; 2 dk hareket olmazsa kapat.",
         "trigger": {"event": "sensor.reported", "device_id": "motion-giris", "attribute": "motion", "value": True},
         "condition": {"all": [{"time_between": ["22:00", "06:00"]}, {"not": {"security_mode": "armed_away"}}]},
         "actions": [
             {"type": "set", "device_id": "light-giris", "attribute": "brightness", "value": 25},
             {"type": "set", "device_id": "light-giris", "attribute": "power", "value": True},
+            {"type": "set", "device_id": "light-giris", "attribute": "power", "value": False,
+             "delay_seconds": 120},
         ],
-        "cooldown_seconds": 60,
+        "cooldown_seconds": 0,
     },
     {
         "id": "high-temp-warning",

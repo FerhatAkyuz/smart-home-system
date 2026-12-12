@@ -30,6 +30,7 @@ from smarthome.application.notifications import (
 )
 from smarthome.application.ports import DeviceRepository, KeyValueStore, RoomRepository, UserRepository
 from smarthome.application.scenes import SceneService
+from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.domain.security import SecuritySystem
 from smarthome.infrastructure.channels import email_channel, push_channel, sms_channel
@@ -65,11 +66,13 @@ class Container:
     event_log: EventLog
     facade: SmartHomeFacade
     simulator: HomeSimulator
+    scheduler: Scheduler
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
     def tick(self) -> None:
         """Kalp atışı: simülasyondan bağımsız olarak her saniye çağrılır."""
+        self.scheduler.tick()
         self.security.tick()
 
 
@@ -104,6 +107,7 @@ def build_container(
     devices = DeviceService(device_repo, room_repo, bus)
     rooms = RoomService(room_repo, device_repo)
     invoker = CommandInvoker()
+    scheduler = Scheduler(bus, clock=clock)
     event_log = EventLog(bus)
     scenes = SceneService(store, devices, invoker, bus)
     energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh)
@@ -127,16 +131,16 @@ def build_container(
         a.get("title", "Otomasyon"), a["message"], a.get("severity", "info")))
     engine = RuleEngine(rules, executor, bus,
                         device_state=lambda d, attr: devices.get(d).get(attr),
-                        security_mode=lambda: security.system.mode.value, clock=clock)
+                        security_mode=lambda: security.system.mode.value, clock=clock, scheduler=scheduler)
     engine.start()
 
     facade = SmartHomeFacade(settings.home_name, devices, rooms, factory, invoker, scenes, rules, engine,
-                             energy, security, notifications, user_repo, event_log)
+                             energy, security, notifications, user_repo, event_log, scheduler)
     simulator = HomeSimulator(devices, energy, bus, seed=simulator_seed, clock=clock)
 
     container = Container(settings, bus, factory, device_repo, room_repo, user_repo, store, devices, rooms,
                           invoker, scenes, rules, engine, energy, security, notifications, event_log, facade,
-                          simulator, channels, database)
+                          simulator, scheduler, channels, database)
 
     needs_seed = settings.seed and (database is None or database.is_empty())  # type: ignore[attr-defined]
     if needs_seed:

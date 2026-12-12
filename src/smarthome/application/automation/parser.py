@@ -106,6 +106,9 @@ def parse_action(data: dict) -> dict:
     missing = [k for k in required if k not in data]
     if missing:
         raise RuleParseError(f"'{data['type']}' eylemi için eksik alan(lar): {', '.join(missing)}")
+    delay = data.get("delay_seconds", 0)
+    if isinstance(delay, bool) or not isinstance(delay, int) or not 0 <= delay <= 86400:
+        raise RuleParseError("delay_seconds 0-86400 arası tam sayı olmalı")
     return dict(data)
 
 

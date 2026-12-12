@@ -85,6 +85,16 @@ async def run_rule(rule_id: str, home: Home):
     return home.run_rule(rule_id)
 
 
+@router.get("/timers", summary="Bekleyen gecikmeli eylemler")
+async def list_timers(home: Home):
+    return home.list_timers()
+
+
+@router.delete("/timers/{key:path}", summary="Zamanlayıcıyı iptal et")
+async def cancel_timer(key: str, home: Home):
+    return home.cancel_timer(key)
+
+
 @router.delete("/rules/{rule_id}", status_code=204)
 async def delete_rule(rule_id: str, home: Home):
     home.delete_rule(rule_id)

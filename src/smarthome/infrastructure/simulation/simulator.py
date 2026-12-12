@@ -6,7 +6,6 @@ Gerçek donanım olmadan sistemi canlı göstermek için her *tick*'te:
   yükselir, soğutuyorsa düşer, kapalıysa dış ortama doğru kayar),
 * Hareket ve kapı/pencere sensörlerine rastgele olay üretir,
 * Açık prizlerin yükünü dalgalandırır, kilit pillerini yavaşça tüketir,
-* Dakika değiştiğinde ``ClockTicked`` yayınlar (zaman tetikli kurallar),
 * Enerji tüketiminden örnek alır (grafik için).
 
 Simülatör de yalnızca ``DeviceService`` portunu kullanır; yani gerçek bir
@@ -32,7 +31,6 @@ from smarthome.domain.devices import (
     TemperatureSensor,
     Thermostat,
 )
-from smarthome.domain.events import ClockTicked
 from smarthome.domain.exceptions import SmartHomeError
 
 logger = logging.getLogger(__name__)
@@ -59,7 +57,6 @@ class HomeSimulator:
         self._clock = clock
         self.motion_probability = motion_probability
         self.contact_probability = contact_probability
-        self._last_minute: str | None = None
         self.ticks = 0
         self._task: asyncio.Task | None = None
 
@@ -71,7 +68,6 @@ class HomeSimulator:
                 step()
             except SmartHomeError as exc:  # çevrimdışı cihaz vb. simülasyonu durdurmasın
                 logger.debug("Simülasyon adımı atlandı: %s", exc)
-        self._clock_tick()
         self._energy.sample()
 
     def _online(self, cls: type) -> list:
@@ -122,13 +118,6 @@ class HomeSimulator:
             return
         for lock in self._online(DoorLock):
             self._devices.apply_internal(lock.id, "update_battery", max(5, lock.get("battery") - 1))
-
-    def _clock_tick(self) -> None:
-        now = self._clock()
-        hhmm = now.strftime("%H:%M")
-        if hhmm != self._last_minute:
-            self._last_minute = hhmm
-            self._bus.publish(ClockTicked(hhmm=hhmm, weekday=now.weekday()))
 
     # -------------------------------------------------------------- asyncio
     async def run(self, interval_seconds: float) -> None:

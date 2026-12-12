@@ -26,8 +26,9 @@ const RULE_EXAMPLE = {
     { type: "set", device_id: "light-salon", attribute: "color", value: "#FFC78A" },
     { type: "set", device_id: "light-salon", attribute: "power", value: true },
     { type: "notify", title: "Hoş geldin", message: "Salon ışığı açıldı", severity: "info" },
+    { type: "set", device_id: "light-salon", attribute: "power", value: false, delay_seconds: 600 },
   ],
-  cooldown_seconds: 300,
+  cooldown_seconds: 0,
 };
 
 const state = {
@@ -298,13 +299,18 @@ async function activateScene(id) {
 
 // ---- kurallar
 async function renderRules() {
-  const [rules, log] = await Promise.all([api("/api/rules"), api("/api/rules/log?limit=20")]);
+  const [rules, log, timers] = await Promise.all([api("/api/rules"), api("/api/rules/log?limit=20"), api("/api/timers")]);
+  $("#timer-list").innerHTML = timers.map((t) => `<div class="list-item"><span>⏲️</span>
+    <div class="grow"><b>${esc(t.description || t.key)}</b><small>${t.seconds_remaining} sn sonra · ${esc(t.key)}</small></div>
+    ${can("manage_automations") ? `<button class="ghost small" data-timer="${esc(t.key)}">İptal</button>` : ""}</div>`).join("")
+    || '<p class="muted">Bekleyen zamanlayıcı yok</p>';
   const manage = can("manage_automations");
   $("#rule-list").innerHTML = rules.map((r) => `
     <div class="list-item ${r.enabled ? "" : "disabled"}">
       ${manage ? toggleRule(r) : ""}
       <div class="grow"><b>${esc(r.name)}</b>
-        <small>⚡ ${esc(describeTrigger(r.trigger))} · ${r.actions.length} eylem · ${r.fire_count}× çalıştı</small>
+        <small>⚡ ${esc(describeTrigger(r.trigger))} · ${r.actions.length} eylem${
+          r.actions.some((a) => a.delay_seconds) ? " (⏲️ gecikmeli)" : ""} · ${r.fire_count}× çalıştı</small>
         ${r.description ? `<small>${esc(r.description)}</small>` : ""}</div>
       ${manage ? `<button class="ghost small" data-run="${esc(r.id)}">Çalıştır</button>
       <button class="ghost small" data-del-rule="${esc(r.id)}">Sil</button>` : ""}</div>`).join("");
@@ -472,6 +478,7 @@ async function handleEvent(e) {
   if (e.topic === "security.alarm_triggered") toast(`🚨 ALARM: ${e.reason}`, "alarm");
   if (e.topic === "automation.rule_fired") toast(`⚙️ Kural çalıştı: ${e.rule_name}`);
   if (e.topic.startsWith("security.") && state.view === "security") renderSecurity();
+  if (e.topic === "automation.rule_fired" && state.view === "rules") renderRules();
   if (state.view === "events") {
     const list = $("#event-stream");
     list.insertAdjacentHTML("afterbegin", eventRow(e));
@@ -538,6 +545,7 @@ document.addEventListener("click", async (ev) => {
   }
   if (ds.delScene) { await attempt(() => api(`/api/scenes/${ds.delScene}`, { method: "DELETE" }), "Sahne silindi"); return renderScenes(); }
   if (ds.run) { await attempt(() => api(`/api/rules/${ds.run}/run`, { method: "POST" })); return renderRules(); }
+  if (ds.timer) { await attempt(() => api(`/api/timers/${ds.timer}`, { method: "DELETE" }), "Zamanlayıcı iptal edildi"); return renderRules(); }
   if (ds.delRule) { await attempt(() => api(`/api/rules/${ds.delRule}`, { method: "DELETE" }), "Kural silindi"); return renderRules(); }
   if (ds.mode) { await attempt(() => api("/api/energy/mode", { method: "POST", body: { mode: ds.mode } }), "Enerji modu değişti"); await loadAll(); return renderEnergy(); }
   if (ds.arm) return securityAction("/api/security/arm", { mode: ds.arm, pin: $("#pin").value });

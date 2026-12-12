@@ -19,7 +19,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from smarthome.application.automation.parser import (
     RuleParseError,
@@ -33,6 +33,9 @@ from smarthome.application.event_bus import EventBus
 from smarthome.application.ports import KeyValueStore
 from smarthome.domain.events import DomainEvent, RuleFired
 from smarthome.domain.exceptions import RuleNotFoundError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from smarthome.application.scheduler import Scheduler
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +98,12 @@ class Rule:
         if not self.cooldown_seconds or self.last_fired_at is None:
             return False
         return now - self.last_fired_at < timedelta(seconds=self.cooldown_seconds)
+
+
+def _describe(action: dict) -> str:
+    if action["type"] == "set":
+        return f"{action['device_id']}.{action['attribute']} = {action['value']!r}"
+    return f"{action['type']}: {action.get('scene_id') or action.get('mode') or action.get('message')}"
 
 
 class ActionExecutor:
@@ -165,7 +174,9 @@ class RuleEngine:
         device_state: Callable[[str, str], Any],
         security_mode: Callable[[], str],
         clock: Clock = datetime.now,
+        scheduler: "Scheduler | None" = None,
     ) -> None:
+        self._scheduler = scheduler
         self._rules = rules
         self._executor = executor
         self._bus = bus
@@ -207,9 +218,19 @@ class RuleEngine:
         rule.fire_count += 1
         self._rules.save(rule)
         errors = []
-        for action in rule.actions:
+        actor = f"rule:{rule.id}"
+        for index, action in enumerate(rule.actions):
+            delay = action.get("delay_seconds", 0)
+            if delay and self._scheduler is not None:
+                # Aynı anahtar → kural yeniden tetiklenirse süre sıfırlanır
+                self._scheduler.schedule(
+                    f"{actor}:{index}", delay,
+                    lambda a=action: self._executor.execute(a, actor=actor),
+                    description=f"{rule.name} → {_describe(action)}",
+                )
+                continue
             try:
-                self._executor.execute(action, actor=f"rule:{rule.id}")
+                self._executor.execute(action, actor=actor)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Kural '%s' eylemi başarısız: %s", rule.name, exc)
                 errors.append(str(exc))

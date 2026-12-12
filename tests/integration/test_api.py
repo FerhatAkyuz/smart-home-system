@@ -141,6 +141,12 @@ def test_rules_endpoints(client):
     assert client.put(f"/api/rules/{rid}", json={"name": "Yeni"}, headers=MEMBER).json()["name"] == "Yeni"
     assert client.get("/api/rules/log", headers=MEMBER).json()[0]["rule_id"] == rid
     assert client.delete(f"/api/rules/{rid}", headers=MEMBER).status_code == 204
+    client.post("/api/simulate/sensor", json={"device_id": "motion-giris", "attribute": "motion", "value": True},
+                headers=ADMIN)
+    timers = client.get("/api/timers", headers=GUEST).json()
+    assert timers[0]["key"] == "rule:night-entry-light:2"
+    assert client.delete("/api/timers/rule:night-entry-light:2", headers=GUEST).status_code == 403
+    assert client.delete("/api/timers/rule:night-entry-light:2", headers=MEMBER).json() == {"cancelled": True}
     invalid = client.post("/api/rules", json={"name": "x", "trigger": {"time": "99:99"},
                                               "actions": [{"type": "notify", "message": "a"}]}, headers=MEMBER)
     assert invalid.status_code == 422 and invalid.json()["error"]["code"] == "RULE_PARSE_ERROR"
