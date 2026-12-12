@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Akıllı Ev · Kontrol Paneli</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Giriş ekranı -->
+  <section id="login" class="login hidden">
+    <div class="login-card">
+      <div class="logo">🏠</div>
+      <h1>Akıllı Ev</h1>
+      <p class="muted">Devam etmek için bir kullanıcı seçin</p>
+      <div class="login-users">
+        <button data-token="admin-token"><span>👑</span><b>Ferhat</b><small>Yönetici</small></button>
+        <button data-token="member-token"><span>👪</span><b>Aile Üyesi</b><small>Üye</small></button>
+        <button data-token="guest-token"><span>🧳</span><b>Misafir</b><small>Misafir</small></button>
+      </div>
+      <form id="token-form">
+        <input id="token-input" placeholder="veya erişim anahtarı girin" autocomplete="off" />
+        <button type="submit">Giriş</button>
+      </form>
+      <p id="login-error" class="error"></p>
+    </div>
+  </section>
+
+  <!-- Uygulama -->
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand"><span>🏠</span><b id="home-name">Akıllı Ev</b></div>
+      <nav>
+        <a data-view="dashboard" class="active">📊 Panel</a>
+        <a data-view="devices">💡 Cihazlar</a>
+        <a data-view="scenes">🎬 Sahneler</a>
+        <a data-view="rules">⚙️ Otomasyon</a>
+        <a data-view="energy">⚡ Enerji</a>
+        <a data-view="security">🛡️ Güvenlik</a>
+        <a data-view="notifications">🔔 Bildirimler <span id="nav-unread" class="pill hidden"></span></a>
+        <a data-view="events">📜 Olay Akışı</a>
+        <a data-view="users" class="admin-only">👥 Kullanıcılar</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div id="me" class="me"></div>
+        <button id="logout" class="ghost small">Çıkış</button>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="view-title">Panel</h2>
+          <span id="ws-status" class="dot off" title="Canlı bağlantı"></span>
+        </div>
+        <div class="topbar-right">
+          <span id="security-badge" class="badge"></span>
+          <span id="power-badge" class="badge">⚡ – W</span>
+          <button id="undo" class="ghost" title="Geri al">↶ Geri Al</button>
+          <button id="redo" class="ghost" title="Yinele">↷ Yinele</button>
+        </div>
+      </header>
+
+      <section class="view" id="view-dashboard">
+        <div class="stats" id="stats"></div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Hızlı Sahneler</h3>
+            <div id="quick-scenes" class="scene-row"></div>
+          </div>
+          <div class="card">
+            <h3>Canlı Güç Tüketimi</h3>
+            <canvas id="mini-chart" height="120"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Son Olaylar</h3>
+          <ul id="dash-events" class="event-list compact"></ul>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-devices">
+        <div class="toolbar">
+          <div id="room-filter" class="chips"></div>
+          <button id="add-device-btn" class="admin-only">+ Cihaz Ekle</button>
+        </div>
+        <div id="rooms"></div>
+      </section>
+
+      <section class="view hidden" id="view-scenes">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Sahneler</h3>
+            <div id="scene-list" class="list"></div>
+          </div>
+          <div class="card">
+            <h3>Mevcut Durumdan Sahne Oluştur</h3>
+            <p class="muted">Cihazları seçin; şu anki ayarları sahne olarak kaydedilir.</p>
+            <input id="capture-name" placeholder="Sahne adı (örn. Akşam Yemeği)" />
+            <div id="capture-devices" class="checklist"></div>
+            <button id="capture-btn">📸 Sahneyi Kaydet</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-rules">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Kurallar</h3>
+            <div id="rule-list" class="list"></div>
+          </div>
+          <div class="card">
+            <h3>Yeni Kural (JSON)</h3>
+            <p class="muted">Tetikleyici → Koşul (Specification) → Eylemler</p>
+            <textarea id="rule-json" rows="16" spellcheck="false"></textarea>
+            <div class="row">
+              <button id="rule-create">Kuralı Kaydet</button>
+              <button id="rule-example" class="ghost">Örnek Yükle</button>
+            </div>
+            <p id="rule-error" class="error"></p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Kural Çalışma Günlüğü</h3>
+          <ul id="rule-log" class="event-list compact"></ul>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-energy">
+        <div class="card">
+          <h3>Enerji Modu <small class="muted">(Strategy)</small></h3>
+          <div id="energy-modes" class="mode-row"></div>
+        </div>
+        <div class="stats" id="energy-stats"></div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Oda Bazında Tüketim</h3>
+            <div id="energy-rooms" class="bars"></div>
+          </div>
+          <div class="card">
+            <h3>En Çok Tüketenler</h3>
+            <div id="energy-top" class="bars"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Güç Geçmişi</h3>
+          <canvas id="energy-chart" height="220"></canvas>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-security">
+        <div class="grid-2">
+          <div class="card center">
+            <div id="security-icon" class="security-icon">🛡️</div>
+            <h3 id="security-mode">–</h3>
+            <p id="security-reason" class="error"></p>
+            <div class="keypad">
+              <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" />
+              <div class="row">
+                <button data-arm="home">🏠 Evde Kur</button>
+                <button data-arm="away">🚗 Dışarıda Kur</button>
+                <button id="disarm" class="danger">🔓 Devre Dışı</button>
+              </div>
+              <button id="reset-lockout" class="ghost admin-only">Kilitlenmeyi Sıfırla</button>
+              <p class="muted">Demo PIN: 1234</p>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Durum Makinesi</h3>
+            <div class="state-machine" id="state-machine">
+              <div data-state="disarmed">DISARMED</div>
+              <div data-state="armed_home">ARMED_HOME</div>
+              <div data-state="armed_away">ARMED_AWAY</div>
+              <div data-state="triggered">TRIGGERED</div>
+            </div>
+            <h3>Senaryo Simülasyonu</h3>
+            <p class="muted">Sensör olayları üretin ve sistemin tepkisini izleyin.</p>
+            <div class="row wrap admin-only">
+              <button class="ghost" data-sim="motion-salon:motion">🚶 Salonda hareket</button>
+              <button class="ghost" data-sim="contact-front:open">🚪 Ön kapı açıldı</button>
+              <button class="ghost" data-sim="smoke-mutfak:smoke">🔥 Mutfakta duman</button>
+              <button class="ghost" data-sim="motion-bahce:motion">🌳 Bahçede hareket</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-notifications">
+        <div class="card">
+          <div class="row between">
+            <h3>Bildirimler</h3>
+            <button id="mark-read" class="ghost">Tümünü okundu say</button>
+          </div>
+          <p class="muted">Zincir: <span id="chain"></span></p>
+          <ul id="notification-list" class="event-list"></ul>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-events">
+        <div class="card">
+          <h3>Canlı Olay Akışı <small class="muted">(EventBus → WebSocket)</small></h3>
+          <ul id="event-stream" class="event-list mono"></ul>
+        </div>
+        <div class="card">
+          <h3>Komut Geçmişi <small class="muted">(Command / Audit)</small></h3>
+          <ul id="command-history" class="event-list compact"></ul>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-users">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Kullanıcılar</h3>
+            <div id="user-list" class="list"></div>
+          </div>
+          <div class="card">
+            <h3>Yeni Kullanıcı</h3>
+            <input id="new-user-name" placeholder="Ad" />
+            <select id="new-user-role">
+              <option value="member">Üye</option>
+              <option value="guest">Misafir</option>
+              <option value="admin">Yönetici</option>
+            </select>
+            <button id="create-user">Oluştur</button>
+            <p id="new-user-token" class="muted"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Cihaz ekleme penceresi -->
+  <dialog id="device-dialog">
+    <form method="dialog" id="device-form">
+      <h3>Yeni Cihaz</h3>
+      <input id="dev-name" placeholder="Cihaz adı" required />
+      <select id="dev-type"></select>
+      <select id="dev-vendor"></select>
+      <select id="dev-room"></select>
+      <div class="row">
+        <button value="cancel" class="ghost" formnovalidate>Vazgeç</button>
+        <button id="dev-save" value="save">Ekle</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
