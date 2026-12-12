@@ -1,0 +1,222 @@
+"""Kural motoru.
+
+``RuleEngine`` EventBus'a joker abone olur (Observer). Her olayda:
+
+1. Etkin kurallardan tetikleyicisi eşleşenleri bulur,
+2. Bekleme süresi (cooldown) dolmuş mu bakar,
+3. Koşul ağacını (Specification) değerlendirir,
+4. Eylemleri ``ActionExecutor`` aracılığıyla çalıştırır ve ``RuleFired``
+   olayı yayınlar.
+
+``ActionExecutor`` eylem tiplerini işleyici fonksiyonlara eşleyen bir kayıt
+defteridir; motor sahne/enerji/bildirim servislerini *tanımaz*. Yeni bir
+eylem tipi eklemek motoru değiştirmeyi gerektirmez (Open/Closed).
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any, Callable
+
+from smarthome.application.automation.parser import (
+    RuleParseError,
+    parse_action,
+    parse_condition,
+    parse_trigger,
+)
+from smarthome.application.automation.specifications import Condition, RuleContext
+from smarthome.application.automation.triggers import Trigger
+from smarthome.application.event_bus import EventBus
+from smarthome.application.ports import KeyValueStore
+from smarthome.domain.events import DomainEvent, RuleFired
+from smarthome.domain.exceptions import RuleNotFoundError
+
+logger = logging.getLogger(__name__)
+
+Clock = Callable[[], datetime]
+
+
+@dataclass
+class Rule:
+    id: str
+    name: str
+    trigger: Trigger
+    condition: Condition
+    actions: list[dict]
+    enabled: bool = True
+    cooldown_seconds: int = 0
+    description: str = ""
+    last_fired_at: datetime | None = field(default=None, compare=False)
+    fire_count: int = field(default=0, compare=False)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Rule":
+        if not str(data.get("name", "")).strip():
+            raise RuleParseError("Kural adı zorunlu")
+        actions = data.get("actions")
+        if not isinstance(actions, list) or not actions:
+            raise RuleParseError("Kural en az bir eylem içermeli")
+        cooldown = data.get("cooldown_seconds", 0)
+        if not isinstance(cooldown, int) or cooldown < 0:
+            raise RuleParseError("cooldown_seconds negatif olmayan tam sayı olmalı")
+        rule = cls(
+            id=data.get("id") or uuid.uuid4().hex[:10],
+            name=data["name"].strip(),
+            trigger=parse_trigger(data.get("trigger")),
+            condition=parse_condition(data.get("condition")),
+            actions=[parse_action(a) for a in actions],
+            enabled=bool(data.get("enabled", True)),
+            cooldown_seconds=cooldown,
+            description=data.get("description", ""),
+        )
+        if data.get("last_fired_at"):
+            rule.last_fired_at = datetime.fromisoformat(data["last_fired_at"])
+        rule.fire_count = int(data.get("fire_count", 0))
+        return rule
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "description": self.description,
+            "enabled": self.enabled,
+            "trigger": self.trigger.to_dict(),
+            "condition": self.condition.to_dict(),
+            "actions": self.actions,
+            "cooldown_seconds": self.cooldown_seconds,
+            "last_fired_at": self.last_fired_at.isoformat() if self.last_fired_at else None,
+            "fire_count": self.fire_count,
+        }
+
+    def in_cooldown(self, now: datetime) -> bool:
+        if not self.cooldown_seconds or self.last_fired_at is None:
+            return False
+        return now - self.last_fired_at < timedelta(seconds=self.cooldown_seconds)
+
+
+class ActionExecutor:
+    def __init__(self) -> None:
+        self._handlers: dict[str, Callable[[dict, str], Any]] = {}
+
+    def register(self, action_type: str, handler: Callable[[dict, str], Any]) -> None:
+        self._handlers[action_type] = handler
+
+    def supports(self, action_type: str) -> bool:
+        return action_type in self._handlers
+
+    def execute(self, action: dict, actor: str) -> Any:
+        handler = self._handlers.get(action["type"])
+        if handler is None:
+            raise RuleParseError(f"Desteklenmeyen eylem tipi: {action['type']}")
+        return handler(action, actor)
+
+
+class RuleService:
+    """Kuralların CRUD işlemleri (kalıcılık KeyValueStore üzerinden)."""
+
+    NAMESPACE = "rules"
+
+    def __init__(self, store: KeyValueStore) -> None:
+        self._store = store
+
+    def list(self) -> list[Rule]:
+        return [Rule.from_dict(v) for v in self._store.all(self.NAMESPACE).values()]
+
+    def get(self, rule_id: str) -> Rule:
+        data = self._store.get(self.NAMESPACE, rule_id)
+        if data is None:
+            raise RuleNotFoundError(f"Kural bulunamadı: {rule_id}")
+        return Rule.from_dict(data)
+
+    def create(self, data: dict) -> Rule:
+        rule = Rule.from_dict({**data, "id": data.get("id")})
+        self.save(rule)
+        return rule
+
+    def save(self, rule: Rule) -> None:
+        self._store.put(self.NAMESPACE, rule.id, rule.to_dict())
+
+    def update(self, rule_id: str, data: dict) -> Rule:
+        current = self.get(rule_id).to_dict()
+        rule = Rule.from_dict({**current, **data, "id": rule_id})
+        self.save(rule)
+        return rule
+
+    def set_enabled(self, rule_id: str, enabled: bool) -> Rule:
+        rule = self.get(rule_id)
+        rule.enabled = enabled
+        self.save(rule)
+        return rule
+
+    def delete(self, rule_id: str) -> None:
+        if not self._store.remove(self.NAMESPACE, rule_id):
+            raise RuleNotFoundError(f"Kural bulunamadı: {rule_id}")
+
+
+class RuleEngine:
+    def __init__(
+        self,
+        rules: RuleService,
+        executor: ActionExecutor,
+        bus: EventBus,
+        device_state: Callable[[str, str], Any],
+        security_mode: Callable[[], str],
+        clock: Clock = datetime.now,
+    ) -> None:
+        self._rules = rules
+        self._executor = executor
+        self._bus = bus
+        self._device_state = device_state
+        self._security_mode = security_mode
+        self._clock = clock
+        self.log: list[dict] = []
+        self._unsubscribe: Callable[[], None] | None = None
+
+    def start(self) -> None:
+        if self._unsubscribe is None:
+            self._unsubscribe = self._bus.subscribe("*", self.on_event)
+
+    def stop(self) -> None:
+        if self._unsubscribe:
+            self._unsubscribe()
+            self._unsubscribe = None
+
+    def on_event(self, event: DomainEvent) -> None:
+        if isinstance(event, RuleFired):
+            return  # kendi olaylarımızla kural tetiklemeyiz
+        now = self._clock()
+        for rule in self._rules.list():
+            if not rule.enabled or not rule.trigger.matches(event) or rule.in_cooldown(now):
+                continue
+            ctx = RuleContext(event=event, device_state=self._device_state,
+                              security_mode=self._security_mode(), now=now)
+            if not rule.condition.is_satisfied_by(ctx):
+                continue
+            self._fire(rule, event, now)
+
+    def run_now(self, rule_id: str) -> dict:
+        """Kuralı tetikleyici/koşuldan bağımsız elle çalıştırır (test/demo)."""
+        rule = self._rules.get(rule_id)
+        return self._fire(rule, None, self._clock())
+
+    def _fire(self, rule: Rule, event: DomainEvent | None, now: datetime) -> dict:
+        rule.last_fired_at = now
+        rule.fire_count += 1
+        self._rules.save(rule)
+        errors = []
+        for action in rule.actions:
+            try:
+                self._executor.execute(action, actor=f"rule:{rule.id}")
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Kural '%s' eylemi başarısız: %s", rule.name, exc)
+                errors.append(str(exc))
+        entry = {"rule_id": rule.id, "rule_name": rule.name, "at": now.isoformat(timespec="seconds"),
+                 "trigger": event.topic if event else "manual", "errors": errors}
+        self.log.append(entry)
+        del self.log[:-200]
+        self._bus.publish(RuleFired(rule_id=rule.id, rule_name=rule.name,
+                                    trigger_event_id=event.event_id if event else "manual"))
+        return entry

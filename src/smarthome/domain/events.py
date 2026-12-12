@@ -119,6 +119,16 @@ class RuleFired(DomainEvent):
 
 
 @dataclass(frozen=True)
+class ClockTicked(DomainEvent):
+    """Zamanlayıcı tarafından her dakika yayınlanır (zaman tetikli kurallar için)."""
+
+    TOPIC: ClassVar[str] = "clock.ticked"
+
+    hhmm: str
+    weekday: int
+
+
+@dataclass(frozen=True)
 class EnergyModeChanged(DomainEvent):
     TOPIC: ClassVar[str] = "energy.mode_changed"
 
