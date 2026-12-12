@@ -1,0 +1,86 @@
+"""Somut cihaz komutları ve MacroCommand (Composite + Command)."""
+
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+from smarthome.application.commands.base import Command
+from smarthome.application.devices import DeviceService
+
+_UNSET = object()
+
+
+class SetAttributeCommand(Command):
+    """Bir cihazın bir özniteliğini değiştirir; eski değeri saklayarak geri alır."""
+
+    def __init__(self, devices: DeviceService, device_id: str, attribute: str, value: Any) -> None:
+        self._devices = devices
+        self.device_id = device_id
+        self.attribute = attribute
+        self.value = value
+        self._previous: Any = _UNSET
+
+    def execute(self) -> None:
+        self._previous = self._devices.set_attribute(self.device_id, self.attribute, self.value)
+
+    def undo(self) -> None:
+        if self._previous is _UNSET:
+            return
+        self._devices.set_attribute(self.device_id, self.attribute, self._previous)
+
+    @property
+    def description(self) -> str:
+        return f"{self.device_id}.{self.attribute} = {self.value!r}"
+
+
+def turn_on(devices: DeviceService, device_id: str) -> SetAttributeCommand:
+    return SetAttributeCommand(devices, device_id, "power", True)
+
+
+def turn_off(devices: DeviceService, device_id: str) -> SetAttributeCommand:
+    return SetAttributeCommand(devices, device_id, "power", False)
+
+
+class MacroCommand(Command):
+    """Birden çok komutu tek bir *atomik* işlem olarak çalıştırır.
+
+    Bir alt komut başarısız olursa, o ana kadar çalışmış olanlar ters
+    sırada geri alınır (telafi / compensating transaction) ve hata yeniden
+    fırlatılır. ``best_effort=True`` ise hatalı komut atlanır ve diğerleri
+    çalışmaya devam eder (ör. sahnede çevrimdışı bir lamba varsa).
+    """
+
+    def __init__(self, name: str, commands: Sequence[Command], best_effort: bool = False) -> None:
+        self.name = name
+        self._commands = list(commands)
+        self._executed: list[Command] = []
+        self.best_effort = best_effort
+        self.failures: list[tuple[str, str]] = []
+
+    @property
+    def commands(self) -> tuple[Command, ...]:
+        return tuple(self._commands)
+
+    def execute(self) -> None:
+        self._executed = []
+        self.failures = []
+        for command in self._commands:
+            try:
+                command.execute()
+                self._executed.append(command)
+            except Exception as exc:
+                if self.best_effort:
+                    self.failures.append((command.description, str(exc)))
+                    continue
+                for done in reversed(self._executed):
+                    done.undo()
+                self._executed = []
+                raise
+
+    def undo(self) -> None:
+        for command in reversed(self._executed):
+            command.undo()
+
+    @property
+    def description(self) -> str:
+        return f"Makro '{self.name}' ({len(self._commands)} işlem)"
