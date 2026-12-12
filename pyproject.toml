@@ -35,4 +35,4 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["smarthome"]
-omit = ["src/smarthome/main.py"]
+omit = ["src/smarthome/main.py", "src/smarthome/__main__.py"]

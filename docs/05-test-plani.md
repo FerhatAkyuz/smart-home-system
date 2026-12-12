@@ -1,0 +1,69 @@
+# 5. Test Planı ve Sonuçları
+
+## 5.1 Strateji — Test Piramidi
+
+```
+                ▲   Uçtan uca (API + WebSocket)        12 test   tests/integration/test_api.py
+               ▲▲▲  Entegrasyon (Facade + Proxy + tüm   15 test   tests/integration/test_facade_and_proxy.py
+              ▲▲▲▲▲      alt sistemler gerçek nesnelerle)
+            ▲▲▲▲▲▲▲▲ Birim (domain + uygulama + altyapı) 118 test  tests/unit/*
+```
+
+* **Birim testleri** framework başlatmaz; domain ve uygulama katmanı bellek
+  içi repository'lerle test edilir (Hexagonal mimarinin kazanımı).
+* **Deterministiklik:** Saat (`clock`) ve simülatör tohumu (`seed`) enjekte
+  edilir; zamana bağlı kurallar ve rastgele sensör olayları tekrar
+  üretilebilir.
+* **Uçtan uca testler** FastAPI `TestClient` ile gerçek HTTP ve WebSocket
+  trafiği üzerinden çalışır.
+
+## 5.2 Çalıştırma
+
+```bash
+pip install -e ".[dev]"
+pytest                                   # tüm testler
+pytest --cov=smarthome --cov-report=term-missing
+pytest tests/unit/test_devices.py -k thermostat -v
+```
+
+## 5.3 Kapsama Özeti
+
+| Katman | Kapsama |
+|---|---|
+| domain | %99 |
+| application | %99 |
+| infrastructure | %96 |
+| api | %97 |
+| **Toplam** | **%98** (145 test, < 2 sn) |
+
+## 5.4 Test Senaryoları (seçme)
+
+| ID | Senaryo | Beklenen | Test |
+|---|---|---|---|
+| T-01 | Işık parlaklığı 101 yapılır | `InvalidValueError` / HTTP 422 | `test_invalid_brightness`, `test_device_endpoints` |
+| T-02 | Sensör değeri API'den yazılmaya çalışılır | `ReadOnlyAttributeError` / HTTP 422 | `test_sensor_attributes_are_read_only_but_reportable` |
+| T-03 | Çevrimdışı termostata mod gönderilir | HTTP 409 | `test_device_management` |
+| T-04 | Parlaklık 30 → 80 → geri al | 30'a döner | `test_undo_restores_exact_previous_value` |
+| T-05 | Makroda 2. komut hatalı | 1. komut geri alınır | `test_macro_is_atomic` |
+| T-06 | Sahnede bir lamba çevrimdışı | Diğerleri uygulanır, hata raporlanır | `test_offline_device_does_not_break_scene` |
+| T-07 | Gece 23:00'te girişte hareket | Giriş ışığı %25 açılır | `test_night_entry_rule_end_to_end` |
+| T-08 | Öğlen hareket / alarm dışarıda modunda | Kural çalışmaz | `test_condition_blocks` |
+| T-09 | Bekleme süresi içinde ikinci tetiklenme | Kural çalışmaz | `test_disabled_rule_and_cooldown` |
+| T-10 | Birbirini tetikleyen sonsuz olay döngüsü | `max_cascade`'de durur | `test_cascade_limit_breaks_infinite_loops` |
+| T-11 | Dışarıda modunda salonda hareket | TRIGGERED, panik sahnesi, SMS | `test_security_flow_with_panic_scene` |
+| T-12 | Devre dışıyken duman | TRIGGERED, kapı kilidi açılır | `test_notifications_users_dashboard` |
+| T-13 | 3 hatalı PIN | Kilitlenme, HTTP 423, yönetici açar | `test_wrong_pin_lockout`, `test_security_flow` |
+| T-14 | Misafir kapı kilidini açmaya çalışır | HTTP 403 | `test_guest_can_control_lights_but_not_locks` |
+| T-15 | Gece 02:00'de INFO bildirim | Yalnızca uygulama içi kutuya düşer | `test_quiet_hours_stop_chain_for_low_severity` |
+| T-16 | Lumi lambası %50 | SDK'ya luminance=127 gider | `test_lumi_translates_to_vendor_protocol` |
+| T-17 | ThermoCo hedef 25°C | Buluta 77°F gider | `test_thermoco_converts_units` |
+| T-18 | SQLite'a yaz, yeni bağlantıyla oku | Aynı veri, doğru alt sınıf, Identity Map | `test_repositories_persist_across_connections` |
+| T-19 | Termostat hedef etrafında salınım | Ölü bant içinde çalışmaz | `test_hysteresis_prevents_flapping` |
+| T-20 | WebSocket'e bağlı istemci varken cihaz değişir | Olay anında iletilir | `test_websocket_streams_events` |
+| T-21 | Kullanıcı tanımlı enerji stratejisi kaydedilir | Kod değişmeden çalışır (OCP) | `test_custom_strategy_open_closed` |
+
+## 5.5 Sürekli Entegrasyon
+
+Her `push` ve `pull request`'te GitHub Actions; Python 3.11, 3.12 ve 3.13
+üzerinde testleri ve kapsama raporunu çalıştırır
+(`.github/workflows/ci.yml`).
