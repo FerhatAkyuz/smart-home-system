@@ -1,0 +1,135 @@
+"""Panel, enerji, güvenlik, bildirim, geçmiş ve kullanıcı uç noktaları."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Response
+
+from smarthome import __version__
+from smarthome.api import schemas as s
+from smarthome.api.dependencies import get_container, get_home
+from smarthome.application.access import AuthorizationProxy
+from smarthome.infrastructure.container import Container
+
+Home = Annotated[AuthorizationProxy, Depends(get_home)]
+router = APIRouter(prefix="/api")
+
+
+@router.get("/health", tags=["Sistem"], summary="Sağlık kontrolü (kimlik gerektirmez)")
+async def health(container: Container = Depends(get_container)):
+    return {"status": "ok", "version": __version__, "devices": len(container.device_repo.list()),
+            "simulation": container.settings.simulation, "persistence": "sqlite" if container.database else "memory"}
+
+
+@router.get("/me", tags=["Sistem"])
+async def me(home: Home):
+    return home.user.to_dict()
+
+
+@router.get("/dashboard", tags=["Sistem"], summary="Özet panel verisi")
+async def dashboard(home: Home):
+    return home.dashboard()
+
+
+# -------------------------------------------------------------------- enerji
+@router.get("/energy/report", tags=["Enerji"])
+async def energy_report(home: Home):
+    return home.energy_report()
+
+
+@router.get("/energy/history", tags=["Enerji"])
+async def energy_history(home: Home):
+    return home.energy_history()
+
+
+@router.get("/energy/modes", tags=["Enerji"], summary="Enerji stratejileri (Strategy)")
+async def energy_modes(home: Home):
+    return home.energy_modes()
+
+
+@router.post("/energy/mode", tags=["Enerji"])
+async def set_energy_mode(body: s.EnergyModeRequest, home: Home):
+    return home.set_energy_mode(body.mode)
+
+
+# ------------------------------------------------------------------ güvenlik
+@router.get("/security", tags=["Güvenlik"], summary="Alarm durumu (State)")
+async def security_status(home: Home):
+    return home.security_status()
+
+
+@router.post("/security/arm", tags=["Güvenlik"])
+async def arm(body: s.ArmRequest, home: Home):
+    return home.arm_security(body.mode, body.pin)
+
+
+@router.post("/security/disarm", tags=["Güvenlik"])
+async def disarm(body: s.PinRequest, home: Home):
+    return home.disarm_security(body.pin)
+
+
+@router.post("/security/reset-lockout", tags=["Güvenlik"])
+async def reset_lockout(home: Home):
+    return home.reset_security_lockout()
+
+
+@router.post("/security/pin", tags=["Güvenlik"], status_code=204)
+async def change_pin(body: s.ChangePinRequest, home: Home):
+    home.change_security_pin(body.old_pin, body.new_pin)
+    return Response(status_code=204)
+
+
+# --------------------------------------------------------------- bildirimler
+@router.get("/notifications", tags=["Bildirimler"])
+async def notifications(home: Home, limit: int = 50, unread_only: bool = False):
+    return home.notifications(limit, unread_only)
+
+
+@router.post("/notifications/read", tags=["Bildirimler"])
+async def mark_read(home: Home):
+    return home.mark_notifications_read()
+
+
+@router.post("/notifications", tags=["Bildirimler"], status_code=201,
+             summary="Bildirim gönder (Chain of Responsibility)")
+async def send_notification(body: s.NotificationRequest, home: Home):
+    return home.send_notification(body.title, body.message, body.severity)
+
+
+# ------------------------------------------------------------ geçmiş / olay
+@router.get("/history", tags=["Geçmiş"], summary="Komut geçmişi (audit)")
+async def history(home: Home, limit: int = 50):
+    return home.command_history(limit)
+
+
+@router.post("/history/undo", tags=["Geçmiş"])
+async def undo(home: Home):
+    return home.undo()
+
+
+@router.post("/history/redo", tags=["Geçmiş"])
+async def redo(home: Home):
+    return home.redo()
+
+
+@router.get("/events", tags=["Geçmiş"], summary="Son domain olayları")
+async def events(home: Home, limit: int = 50, topic: str | None = None):
+    return home.recent_events(limit, topic)
+
+
+# --------------------------------------------------------------- kullanıcılar
+@router.get("/users", tags=["Kullanıcılar"])
+async def list_users(home: Home):
+    return home.list_users()
+
+
+@router.post("/users", tags=["Kullanıcılar"], status_code=201)
+async def create_user(body: s.CreateUserRequest, home: Home):
+    return home.create_user(body.name, body.role)
+
+
+@router.delete("/users/{user_id}", tags=["Kullanıcılar"], status_code=204)
+async def delete_user(user_id: str, home: Home):
+    home.delete_user(user_id)
+    return Response(status_code=204)

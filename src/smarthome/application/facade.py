@@ -102,6 +102,18 @@ class SmartHomeFacade:
     def remove_device(self, device_id: str) -> None:
         self._devices.remove(device_id)
 
+    @requires(Permission.MANAGE_DEVICES)
+    def set_device_online(self, device_id: str, online: bool) -> dict:
+        """Bağlantı kopması/geri gelmesi senaryosunu simüle eder."""
+        self._devices.set_online(device_id, online)
+        return self._devices.get(device_id).to_dict()
+
+    @requires(Permission.MANAGE_DEVICES)
+    def simulate_sensor(self, device_id: str, attribute: str, value: Any) -> dict:
+        """Demo/test amaçlı elle sensör okuması üretir (ör. duman algılandı)."""
+        self._devices.report(device_id, attribute, value)
+        return self._devices.get(device_id).to_dict()
+
     # ============================================================ geçmiş/undo
     @requires(Permission.CONTROL_DEVICES)
     def undo(self, actor: str = "system") -> dict:

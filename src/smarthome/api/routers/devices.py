@@ -1,0 +1,81 @@
+"""Cihaz, oda ve ev topolojisi uç noktaları."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Response
+
+from smarthome.api import schemas as s
+from smarthome.api.dependencies import get_home
+from smarthome.application.access import AuthorizationProxy
+
+Home = Annotated[AuthorizationProxy, Depends(get_home)]
+router = APIRouter(prefix="/api", tags=["Cihazlar & Odalar"])
+
+
+@router.get("/devices", summary="Cihazları listele (oda/tip filtresi)")
+async def list_devices(home: Home, room_id: str | None = None, type: str | None = None):
+    return home.list_devices(room_id=room_id, device_type=type)
+
+
+@router.get("/devices/catalog", summary="Desteklenen cihaz tipleri ve satıcılar")
+async def device_catalog(home: Home):
+    return home.device_catalog()
+
+
+@router.get("/devices/{device_id}")
+async def get_device(device_id: str, home: Home):
+    return home.device_details(device_id)
+
+
+@router.post("/devices", status_code=201, summary="Yeni cihaz ekle (Factory)")
+async def add_device(body: s.AddDeviceRequest, home: Home):
+    return home.add_device(body.type, body.name, body.room_id, body.vendor)
+
+
+@router.patch("/devices/{device_id}", summary="Cihazı yeniden adlandır / taşı")
+async def update_device(device_id: str, body: s.UpdateDeviceRequest, home: Home):
+    return home.update_device(device_id, body.name, body.room_id)
+
+
+@router.delete("/devices/{device_id}", status_code=204)
+async def remove_device(device_id: str, home: Home):
+    home.remove_device(device_id)
+    return Response(status_code=204)
+
+
+@router.post("/devices/{device_id}/control", summary="Cihaz özniteliğini değiştir (Command, geri alınabilir)")
+async def control_device(device_id: str, body: s.ControlRequest, home: Home):
+    return home.control_device(device_id, body.attribute, body.value)
+
+
+@router.post("/devices/{device_id}/online", summary="Bağlantı durumunu simüle et")
+async def set_online(device_id: str, body: s.OnlineRequest, home: Home):
+    return home.set_device_online(device_id, body.online)
+
+
+@router.post("/simulate/sensor", summary="Elle sensör okuması üret (demo)")
+async def simulate_sensor(body: s.SensorReadingRequest, home: Home):
+    return home.simulate_sensor(body.device_id, body.attribute, body.value)
+
+
+@router.get("/rooms")
+async def list_rooms(home: Home):
+    return home.list_rooms()
+
+
+@router.post("/rooms", status_code=201)
+async def create_room(body: s.CreateRoomRequest, home: Home):
+    return home.create_room(body.name, body.floor, body.icon)
+
+
+@router.delete("/rooms/{room_id}", status_code=204)
+async def delete_room(room_id: str, home: Home):
+    home.delete_room(room_id)
+    return Response(status_code=204)
+
+
+@router.get("/home/tree", summary="Ev → Kat → Oda → Cihaz ağacı (Composite)")
+async def home_tree(home: Home):
+    return home.home_tree()
