@@ -17,6 +17,20 @@ X-API-Token: <token>              # veya
 | `member-token` | Aile Üyesi | member |
 | `guest-token` | Misafir | guest |
 
+## Gözlemlenebilirlik
+
+* Her yanıtta `X-Request-ID` (istemci gönderdiyse korunur) ve `Server-Timing` başlığı bulunur.
+* Erişim günlüğü: `request_id=… method=… path=… status=… duration_ms=…` (`smarthome.access` logger'ı).
+* Prometheus örnek yapılandırması:
+
+```yaml
+scrape_configs:
+  - job_name: smarthome
+    metrics_path: /api/metrics
+    authorization: { credentials: admin-token }
+    static_configs: [{ targets: ["127.0.0.1:8000"] }]
+```
+
 ## Hata Biçimi
 
 ```json
@@ -82,6 +96,7 @@ X-API-Token: <token>              # veya
 | GET / POST | `/api/users` |
 | DELETE | `/api/users/{id}` |
 | GET | `/api/health`, `/api/me`, `/api/dashboard` |
+| GET | `/api/metrics` — Prometheus metin formatı (HTTP RED metrikleri, domain sayaçları, cihaz/enerji/alarm göstergeleri) |
 | WS | `/ws?token=...` — canlı domain olayları |
 
 ## Örnekler

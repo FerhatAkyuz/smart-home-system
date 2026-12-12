@@ -7,13 +7,19 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from smarthome import __version__
-from smarthome.api.dependencies import authenticate
+from smarthome.api.dependencies import authenticate, get_home
 from smarthome.api.errors import install_error_handlers
+from smarthome.api.observability import (
+    MetricsRegistry,
+    collect_gauges,
+    make_request_middleware,
+    subscribe_domain_metrics,
+)
 from smarthome.api.routers import automation, devices, system
 from smarthome.api.security import (
     CONTENT_SECURITY_POLICY,
@@ -66,6 +72,9 @@ def create_app(container: Container | None = None, start_simulation: bool | None
     app.state.container = container
     app.state.broadcaster = broadcaster
     app.state.auth_limiter = AuthRateLimiter()
+    metrics = MetricsRegistry()
+    app.state.metrics = metrics
+    subscribe_domain_metrics(metrics, container)
     install_error_handlers(app)
 
     @app.middleware("http")
@@ -76,6 +85,19 @@ def create_app(container: Container | None = None, start_simulation: bool | None
         if not request.url.path.startswith(CSP_EXEMPT_PREFIXES):
             response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         return response
+
+    # En dıştaki katman: süreyi ölçer, X-Request-ID ekler, erişim günlüğü yazar
+    app.middleware("http")(make_request_middleware(metrics))
+
+    @app.get(
+        "/api/metrics",
+        tags=["Sistem"],
+        response_class=PlainTextResponse,
+        summary="Prometheus metrikleri (kimlik gerektirir)",
+    )
+    async def prometheus_metrics(_home=Depends(get_home)) -> PlainTextResponse:
+        body = metrics.render(collect_gauges(container, lambda: broadcaster.client_count))
+        return PlainTextResponse(body, media_type="text/plain; version=0.0.4; charset=utf-8")
 
     for module in (devices, automation, system):
         app.include_router(module.router)
