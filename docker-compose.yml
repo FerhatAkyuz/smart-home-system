@@ -1,0 +1,17 @@
+services:
+  smarthome:
+    build: .
+    container_name: smarthome
+    ports:
+      - "8000:8000"
+    environment:
+      SMARTHOME_HOME_NAME: "Akıllı Evim"
+      SMARTHOME_TARIFF: "2.6"
+      SMARTHOME_PIN: "1234"
+      SMARTHOME_TICK_SECONDS: "2"
+    volumes:
+      - smarthome-data:/data
+    restart: unless-stopped
+
+volumes:
+  smarthome-data:
