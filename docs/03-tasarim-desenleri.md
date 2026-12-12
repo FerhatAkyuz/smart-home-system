@@ -351,6 +351,15 @@ JSON'a çevrilir (gidiş-dönüş testi: `test_round_trip_parse`).
 
 ## Kurumsal / DDD Desenleri
 
+### 17b. Kural doğrulama ve döngü analizi (v1.1)
+
+`RuleValidator` (`automation/validation.py`) kuralı kaydetmeden önce
+koşul ağacını (Composite) dolaşarak referansları doğrular; ardından
+kurallar arasında "A'nın yazdığı öznitelik B'yi tetikler" kenarlarından
+yönlü bir grafik kurar ve **DFS (beyaz/gri/siyah boyama)** ile döngü arar.
+Sahne eylemleri, sahnenin yazdığı özniteliklere açılır. EventBus'taki
+kaskad sınırı artık yalnızca son savunma hattıdır (fail fast).
+
 ### 18. Specification
 
 İş kuralları `is_satisfied_by(ctx)` ile değerlendirilen, `&`, `|`, `~` ile

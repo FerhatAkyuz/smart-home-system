@@ -299,7 +299,10 @@ async function activateScene(id) {
 
 // ---- kurallar
 async function renderRules() {
-  const [rules, log, timers] = await Promise.all([api("/api/rules"), api("/api/rules/log?limit=20"), api("/api/timers")]);
+  const [rules, log, timers, analysis] = await Promise.all([api("/api/rules"), api("/api/rules/log?limit=20"),
+    api("/api/timers"), api("/api/rules/analysis")]);
+  $("#rule-analysis").textContent = `🔗 Bağımlılık grafiği: ${analysis.edges.length} kenar · ` +
+    (analysis.cycle ? `⚠️ döngü: ${analysis.cycle.join(" → ")}` : "döngü yok ✓");
   $("#timer-list").innerHTML = timers.map((t) => `<div class="list-item"><span>⏲️</span>
     <div class="grow"><b>${esc(t.description || t.key)}</b><small>${t.seconds_remaining} sn sonra · ${esc(t.key)}</small></div>
     ${can("manage_automations") ? `<button class="ghost small" data-timer="${esc(t.key)}">İptal</button>` : ""}</div>`).join("")

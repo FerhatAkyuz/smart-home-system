@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable
 
-from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService
+from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService, RuleValidator
 from smarthome.application.commands import CommandInvoker
 from smarthome.application.devices import DeviceService, RoomService
 from smarthome.application.energy import EnergyManager
@@ -122,7 +122,13 @@ def build_container(
                                 QuietHoursFilter(clock=clock))
     notifications = NotificationService(chain, inbox, bus)
 
-    rules = RuleService(store)
+    def scene_actions(scene_id: str) -> list[dict] | None:
+        data = store.get(SceneService.NAMESPACE, scene_id)
+        return data["actions"] if data else None
+
+    validator = RuleValidator(device_lookup=devices.get, scene_actions=scene_actions,
+                              energy_modes=lambda: [s["key"] for s in energy.strategies()])
+    rules = RuleService(store, validator)
     executor = ActionExecutor()
     executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
     executor.register("scene", lambda a, actor: scenes.activate(a["scene_id"], actor=actor))

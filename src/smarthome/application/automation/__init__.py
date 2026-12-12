@@ -14,6 +14,7 @@ from smarthome.application.automation.specifications import (
     TimeWindowCondition,
 )
 from smarthome.application.automation.triggers import EventTrigger, TimeTrigger, Trigger
+from smarthome.application.automation.validation import RuleValidator
 
 __all__ = [
     "ActionExecutor",
@@ -29,6 +30,7 @@ __all__ = [
     "RuleEngine",
     "RuleParseError",
     "RuleService",
+    "RuleValidator",
     "SecurityModeCondition",
     "TimeTrigger",
     "TimeWindowCondition",

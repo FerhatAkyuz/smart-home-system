@@ -65,6 +65,11 @@ async def rule_log(home: Home, limit: int = 50):
     return home.rule_log(limit)
 
 
+@router.get("/rules/analysis", summary="Kural bağımlılık grafiği ve döngü analizi")
+async def rule_analysis(home: Home):
+    return home.rule_analysis()
+
+
 @router.post("/rules", status_code=201, summary="Kural oluştur (JSON → Specification ağacı)")
 async def create_rule(home: Home, body: dict[str, Any] = Body(..., examples=[RULE_EXAMPLE])):
     return home.create_rule(body)

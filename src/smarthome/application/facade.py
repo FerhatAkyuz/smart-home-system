@@ -223,6 +223,10 @@ class SmartHomeFacade:
     def run_rule(self, rule_id: str) -> dict:
         return self._engine.run_now(rule_id)
 
+    def rule_analysis(self) -> dict:
+        """Kurallar arası bağımlılık grafiği ve (varsa) döngü."""
+        return self._rules.analysis()
+
     def rule_log(self, limit: int = 50) -> list[dict]:
         return list(reversed(self._engine.log[-limit:]))
 

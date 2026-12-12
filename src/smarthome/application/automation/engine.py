@@ -35,6 +35,7 @@ from smarthome.domain.events import DomainEvent, RuleFired
 from smarthome.domain.exceptions import RuleNotFoundError
 
 if TYPE_CHECKING:  # pragma: no cover
+    from smarthome.application.automation.validation import RuleValidator
     from smarthome.application.scheduler import Scheduler
 
 logger = logging.getLogger(__name__)
@@ -128,8 +129,23 @@ class RuleService:
 
     NAMESPACE = "rules"
 
-    def __init__(self, store: KeyValueStore) -> None:
+    def __init__(self, store: KeyValueStore, validator: "RuleValidator | None" = None) -> None:
         self._store = store
+        self.validator = validator
+
+    def _check(self, rule: Rule) -> None:
+        """Anlamsal doğrulama + döngü analizi (doğrulayıcı verilmişse)."""
+        if self.validator is None:
+            return
+        self.validator.validate(rule)
+        if rule.enabled:
+            others = [r for r in self.list() if r.id != rule.id]
+            self.validator.ensure_acyclic(others + [rule])
+
+    def analysis(self) -> dict:
+        if self.validator is None:
+            return {"edges": [], "cycle": None}
+        return self.validator.analysis(self.list())
 
     def list(self) -> list[Rule]:
         return [Rule.from_dict(v) for v in self._store.all(self.NAMESPACE).values()]
@@ -142,6 +158,7 @@ class RuleService:
 
     def create(self, data: dict) -> Rule:
         rule = Rule.from_dict({**data, "id": data.get("id")})
+        self._check(rule)
         self.save(rule)
         return rule
 
@@ -151,12 +168,15 @@ class RuleService:
     def update(self, rule_id: str, data: dict) -> Rule:
         current = self.get(rule_id).to_dict()
         rule = Rule.from_dict({**current, **data, "id": rule_id})
+        self._check(rule)
         self.save(rule)
         return rule
 
     def set_enabled(self, rule_id: str, enabled: bool) -> Rule:
         rule = self.get(rule_id)
         rule.enabled = enabled
+        if enabled:
+            self._check(rule)
         self.save(rule)
         return rule
 

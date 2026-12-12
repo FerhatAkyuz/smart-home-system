@@ -65,6 +65,7 @@ X-API-Token: <token>              # veya
 | GET | `/api/timers` | Bekleyen gecikmeli eylemler |
 | DELETE | `/api/timers/{key}` | Zamanlayıcıyı iptal et |
 | GET | `/api/rules/log` | Çalışma günlüğü |
+| GET | `/api/rules/analysis` | Kural bağımlılık grafiği ve döngü analizi |
 
 ### Enerji, Güvenlik, Bildirim, Geçmiş, Kullanıcılar
 | Metot | Yol |
@@ -118,6 +119,12 @@ curl -X POST localhost:8000/api/rules -H "$H" -H 'Content-Type: application/json
 | **Tetikleyici** | `{"event": "<topic>", "device_id"?, "attribute"?, "value"?, "above"?, "below"?}` veya `{"time": "HH:MM", "weekdays"?: [0..6]}` |
 | **Koşul** | `{"all": [...]}`, `{"any": [...]}`, `{"not": {...}}`, `{"device": id, "attribute": a, "op": "==|!=|>|>=|<|<=", "value": v}`, `{"time_between": ["22:00", "06:00"]}`, `{"security_mode": "armed_away" \| [...]}` |
 | **Eylem** | `{"type": "set", device_id, attribute, value}`, `{"type": "scene", scene_id}`, `{"type": "energy_mode", mode}`, `{"type": "notify", message, title?, severity?}` — her eyleme isteğe bağlı `"delay_seconds": N` (0–86400) eklenebilir; kural tekrar tetiklenirse süre sıfırlanır |
+
+**Kaydetme anında doğrulama:** Kuraldaki cihaz/öznitelik/sahne/enerji modu
+referansları kontrol edilir; `set` eylemlerinin değeri tip ve aralığa göre
+doğrulanır. Kurallar birbirini tetikleyerek döngü oluşturuyorsa
+(`A yazar → B tetiklenir → B yazar → A tetiklenir`) kayıt `422
+RULE_PARSE_ERROR` ile reddedilir ve döngü zinciri mesajda gösterilir.
 
 Olay konuları: `device.state_changed`, `sensor.reported`,
 `device.connectivity_changed`, `device.registered`, `device.removed`,
