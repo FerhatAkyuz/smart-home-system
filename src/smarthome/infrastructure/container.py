@@ -1,0 +1,139 @@
+"""Composition Root — Bağımlılık Enjeksiyonu (DI) burada yapılır.
+
+Uygulamadaki tüm nesne grafiği **tek bir yerde** kurulur. Hiçbir sınıf
+kendi bağımlılığını ``new``'lemez; hepsi kurucu (constructor) üzerinden
+alınır. Bu sayede:
+
+* Testlerde bellek içi repository'ler, sahte saat ve sabit tohumlu
+  simülatör kolayca takılır,
+* Kalıcılık SQLite ↔ bellek arasında tek satırla değiştirilir.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Callable
+
+from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService
+from smarthome.application.commands import CommandInvoker
+from smarthome.application.devices import DeviceService, RoomService
+from smarthome.application.energy import EnergyManager
+from smarthome.application.event_bus import EventBus
+from smarthome.application.event_log import EventLog
+from smarthome.application.facade import SmartHomeFacade
+from smarthome.application.notifications import (
+    InboxHandler,
+    NotificationService,
+    QuietHoursFilter,
+    build_default_chain,
+)
+from smarthome.application.ports import DeviceRepository, KeyValueStore, RoomRepository, UserRepository
+from smarthome.application.scenes import SceneService
+from smarthome.application.security import SecurityService
+from smarthome.domain.security import SecuritySystem
+from smarthome.infrastructure.channels import email_channel, push_channel, sms_channel
+from smarthome.infrastructure.config import SettingsData
+from smarthome.infrastructure.factory import DeviceFactory, default_factory
+from smarthome.infrastructure.persistence.memory import (
+    InMemoryDeviceRepository,
+    InMemoryKeyValueStore,
+    InMemoryRoomRepository,
+    InMemoryUserRepository,
+)
+from smarthome.infrastructure.simulation import HomeSimulator
+
+
+@dataclass
+class Container:
+    settings: SettingsData
+    bus: EventBus
+    factory: DeviceFactory
+    device_repo: DeviceRepository
+    room_repo: RoomRepository
+    user_repo: UserRepository
+    store: KeyValueStore
+    devices: DeviceService
+    rooms: RoomService
+    invoker: CommandInvoker
+    scenes: SceneService
+    rules: RuleService
+    engine: RuleEngine
+    energy: EnergyManager
+    security: SecurityService
+    notifications: NotificationService
+    event_log: EventLog
+    facade: SmartHomeFacade
+    simulator: HomeSimulator
+    channels: dict = field(default_factory=dict)
+    database: object | None = None
+
+
+def build_container(
+    settings: SettingsData | None = None,
+    clock: Callable[[], datetime] = datetime.now,
+    simulator_seed: int | None = None,
+) -> Container:
+    settings = settings or SettingsData()
+    bus = EventBus()
+    factory = default_factory()
+
+    database = None
+    if settings.db_path:
+        from smarthome.infrastructure.persistence.sqlite import (
+            SQLiteDatabase,
+            SQLiteDeviceRepository,
+            SQLiteKeyValueStore,
+            SQLiteRoomRepository,
+            SQLiteUserRepository,
+        )
+
+        database = SQLiteDatabase(settings.db_path)
+        room_repo: RoomRepository = SQLiteRoomRepository(database)
+        device_repo: DeviceRepository = SQLiteDeviceRepository(database, factory)
+        user_repo: UserRepository = SQLiteUserRepository(database)
+        store: KeyValueStore = SQLiteKeyValueStore(database)
+    else:
+        room_repo, device_repo = InMemoryRoomRepository(), InMemoryDeviceRepository()
+        user_repo, store = InMemoryUserRepository(), InMemoryKeyValueStore()
+
+    devices = DeviceService(device_repo, room_repo, bus)
+    rooms = RoomService(room_repo, device_repo)
+    invoker = CommandInvoker()
+    event_log = EventLog(bus)
+    scenes = SceneService(store, devices, invoker, bus)
+    energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh)
+    security = SecurityService(SecuritySystem(pin=settings.security_pin), bus)
+
+    channels = {"push": push_channel(), "email": email_channel(), "sms": sms_channel()}
+    inbox = InboxHandler()
+    chain = build_default_chain(inbox, channels["push"], channels["email"], channels["sms"],
+                                QuietHoursFilter(clock=clock))
+    notifications = NotificationService(chain, inbox, bus)
+
+    rules = RuleService(store)
+    executor = ActionExecutor()
+    executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
+    executor.register("scene", lambda a, actor: scenes.activate(a["scene_id"], actor=actor))
+    executor.register("energy_mode", lambda a, actor: energy.apply(a["mode"], actor=actor))
+    executor.register("notify", lambda a, actor: notifications.notify(
+        a.get("title", "Otomasyon"), a["message"], a.get("severity", "info")))
+    engine = RuleEngine(rules, executor, bus,
+                        device_state=lambda d, attr: devices.get(d).get(attr),
+                        security_mode=lambda: security.system.mode.value, clock=clock)
+    engine.start()
+
+    facade = SmartHomeFacade(settings.home_name, devices, rooms, factory, invoker, scenes, rules, engine,
+                             energy, security, notifications, user_repo, event_log)
+    simulator = HomeSimulator(devices, energy, bus, seed=simulator_seed, clock=clock)
+
+    container = Container(settings, bus, factory, device_repo, room_repo, user_repo, store, devices, rooms,
+                          invoker, scenes, rules, engine, energy, security, notifications, event_log, facade,
+                          simulator, channels, database)
+
+    needs_seed = settings.seed and (database is None or database.is_empty())  # type: ignore[attr-defined]
+    if needs_seed:
+        from smarthome.infrastructure.seed import seed_demo_home
+
+        seed_demo_home(container)
+    return container
