@@ -15,11 +15,18 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from smarthome.application.ports import DeviceRepository, KeyValueStore, RoomRepository, UserRepository
+from smarthome.application.ports import (
+    DeviceRepository,
+    EventStore,
+    KeyValueStore,
+    RoomRepository,
+    UserRepository,
+)
 from smarthome.domain.devices.base import Device
 from smarthome.domain.home import Room
 from smarthome.domain.users import Role, User, hash_token
 from smarthome.infrastructure.factory import DeviceFactory
+from smarthome.infrastructure.persistence.memory import _iso
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rooms (
@@ -32,6 +39,13 @@ CREATE TABLE IF NOT EXISTS devices (
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE
 );
+CREATE TABLE IF NOT EXISTS events (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, device_id TEXT,
+    occurred_at TEXT NOT NULL, payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_events_topic ON events(topic);
+CREATE INDEX IF NOT EXISTS ix_events_device ON events(device_id);
+CREATE INDEX IF NOT EXISTS ix_events_time ON events(occurred_at);
 CREATE TABLE IF NOT EXISTS kv (
     namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (namespace, key)
 );
@@ -178,3 +192,54 @@ class SQLiteKeyValueStore(KeyValueStore):
 
     def remove(self, namespace: str, key: str) -> bool:
         return self._db.execute("DELETE FROM kv WHERE namespace=? AND key=?", (namespace, key)).rowcount > 0
+
+
+class SQLiteEventStore(EventStore):
+    """Kalıcı olay deposu. ``retention`` satırı aşınca en eski olaylar budanır."""
+
+    def __init__(self, db: SQLiteDatabase, retention: int = 50_000, prune_every: int = 500) -> None:
+        self._db = db
+        self.retention = retention
+        self.prune_every = prune_every
+        self._since_prune = 0
+
+    def append(self, event: dict) -> None:
+        self._db.execute(
+            "INSERT INTO events(topic, device_id, occurred_at, payload) VALUES(?,?,?,?)",
+            (event["topic"], event.get("device_id"), event["occurred_at"],
+             json.dumps(event, ensure_ascii=False, default=str)))
+        self._since_prune += 1
+        if self._since_prune >= self.prune_every:
+            self._since_prune = 0
+            self.prune()
+
+    def prune(self) -> int:
+        return self._db.execute(
+            "DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?", (self.retention,)).rowcount
+
+    @staticmethod
+    def _where(topic_prefix, device_id, since) -> tuple[str, list]:
+        clauses, params = [], []
+        if topic_prefix:  # LIKE yerine substr: joker karakter kaçışı gerekmez
+            clauses.append("substr(topic, 1, ?) = ?")
+            params += [len(topic_prefix), topic_prefix]
+        if device_id:
+            clauses.append("device_id = ?")
+            params.append(device_id)
+        if since is not None:
+            clauses.append("occurred_at >= ?")
+            params.append(_iso(since))
+        return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
+
+    def query(self, limit=50, topic_prefix=None, device_id=None, since=None) -> list[dict]:
+        where, params = self._where(topic_prefix, device_id, since)
+        rows = self._db.query(f"SELECT payload FROM events{where} ORDER BY seq DESC LIMIT ?", (*params, limit))
+        return [json.loads(r["payload"]) for r in rows]
+
+    def count(self) -> int:
+        return self._db.query("SELECT COUNT(*) AS n FROM events")[0]["n"]
+
+    def count_by_topic(self, since=None) -> dict[str, int]:
+        where, params = self._where(None, None, since)
+        rows = self._db.query(f"SELECT topic, COUNT(*) AS n FROM events{where} GROUP BY topic", tuple(params))
+        return {r["topic"]: r["n"] for r in rows}

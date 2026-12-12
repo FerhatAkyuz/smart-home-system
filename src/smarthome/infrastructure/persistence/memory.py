@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import copy
 import threading
+from collections import deque
+from datetime import datetime, timezone
 from typing import Generic, TypeVar
 
 from smarthome.application.ports import (
     DeviceRepository,
+    EventStore,
     KeyValueStore,
     RoomRepository,
     UserRepository,
@@ -71,3 +74,44 @@ class InMemoryKeyValueStore(KeyValueStore):
 
     def remove(self, namespace: str, key: str) -> bool:
         return self._data.get(namespace, {}).pop(key, None) is not None
+
+
+class InMemoryEventStore(EventStore):
+    """Sınırlı kapasiteli halka arabellek."""
+
+    def __init__(self, capacity: int = 2000) -> None:
+        self._events: deque[dict] = deque(maxlen=capacity)
+
+    def append(self, event: dict) -> None:
+        self._events.append(event)
+
+    def _matching(self, topic_prefix=None, device_id=None, since=None):
+        since_iso = _iso(since)
+        for e in reversed(self._events):
+            if topic_prefix and not e["topic"].startswith(topic_prefix):
+                continue
+            if device_id and e.get("device_id") != device_id:
+                continue
+            if since_iso and e["occurred_at"] < since_iso:
+                continue
+            yield e
+
+    def query(self, limit=50, topic_prefix=None, device_id=None, since=None) -> list[dict]:
+        return [dict(e) for _, e in zip(range(limit), self._matching(topic_prefix, device_id, since))]
+
+    def count(self) -> int:
+        return len(self._events)
+
+    def count_by_topic(self, since=None) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for e in self._matching(since=since):
+            counts[e["topic"]] = counts.get(e["topic"], 0) + 1
+        return counts
+
+
+def _iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat()

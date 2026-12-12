@@ -12,7 +12,7 @@ import json
 import logging
 
 from smarthome.application.event_bus import EventBus
-from smarthome.application.event_log import _jsonable
+from smarthome.application.event_log import jsonable as _jsonable
 from smarthome.domain.events import ClockTicked, DomainEvent
 
 logger = logging.getLogger(__name__)

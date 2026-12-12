@@ -77,7 +77,7 @@ X-API-Token: <token>              # veya
 | POST | `/api/security/arm`, `/api/security/disarm`, `/api/security/reset-lockout`, `/api/security/pin` |
 | GET / POST | `/api/notifications` |
 | POST | `/api/notifications/read` |
-| GET | `/api/history`, `/api/events` |
+| GET | `/api/history`, `/api/events?topic=&device_id=&since=&limit=` (kalıcı olay deposu), `/api/events/stats` |
 | POST | `/api/history/undo`, `/api/history/redo` |
 | GET / POST | `/api/users` |
 | DELETE | `/api/users/{id}` |

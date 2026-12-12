@@ -1,33 +1,48 @@
-"""Son olayların tutulduğu halka arabellek (event history)."""
+"""Olay geçmişi — EventBus'ı dinleyip ``EventStore`` portuna yazar.
+
+v1.0'da olaylar yalnızca 500 elemanlı bir bellek arabelleğindeydi ve
+yeniden başlatmada kayboluyordu. Artık kayıt bir **port** üzerinden yapılır:
+bellek içi veya SQLite adaptörü takılabilir (Hexagonal mimari). Böylece
+"dün gece ön kapı kaç kez açıldı?" gibi sorular yeniden başlatmadan sonra da
+cevaplanabilir.
+"""
 
 from __future__ import annotations
 
-from collections import deque
+from datetime import datetime
+from typing import Any
 
 from smarthome.application.event_bus import EventBus
+from smarthome.application.ports import EventStore
 from smarthome.domain.events import ClockTicked, DomainEvent
 
 
 class EventLog:
-    def __init__(self, bus: EventBus, capacity: int = 500) -> None:
-        self._events: deque[DomainEvent] = deque(maxlen=capacity)
+    def __init__(self, bus: EventBus, store: EventStore) -> None:
+        self._store = store
         bus.subscribe("*", self._record)
 
     def _record(self, event: DomainEvent) -> None:
         if isinstance(event, ClockTicked):
             return  # gürültü
-        self._events.append(event)
+        self._store.append(jsonable(event.to_dict()))
 
-    def recent(self, limit: int = 50, topic_prefix: str | None = None) -> list[dict]:
-        items = [e for e in reversed(self._events) if topic_prefix is None or e.topic.startswith(topic_prefix)]
-        return [_jsonable(e.to_dict()) for e in items[:limit]]
+    def recent(self, limit: int = 50, topic_prefix: str | None = None, device_id: str | None = None,
+               since: datetime | None = None) -> list[dict]:
+        return self._store.query(limit=limit, topic_prefix=topic_prefix, device_id=device_id, since=since)
+
+    def stats(self, since: datetime | None = None) -> dict[str, int]:
+        return self._store.count_by_topic(since)
 
     def __len__(self) -> int:
-        return len(self._events)
+        return self._store.count()
 
 
-def _jsonable(data: dict) -> dict:
+def jsonable(data: dict) -> dict[str, Any]:
     out = {}
     for k, v in data.items():
         out[k] = v if isinstance(v, (str, int, float, bool, type(None), list, dict)) else str(v)
     return out
+
+
+_jsonable = jsonable  # geriye dönük uyumluluk

@@ -12,6 +12,7 @@ okunur; facade'ın kendisi yetki denetimi yapmaz (SRP).
 from __future__ import annotations
 
 import secrets
+from datetime import datetime
 from typing import Any
 
 from smarthome.application.access import requires
@@ -131,8 +132,12 @@ class SmartHomeFacade:
         return {"can_undo": self._invoker.can_undo(actor), "can_redo": self._invoker.can_redo(actor),
                 "items": self._invoker.history(limit)}
 
-    def recent_events(self, limit: int = 50, topic_prefix: str | None = None) -> list[dict]:
-        return self._event_log.recent(limit, topic_prefix)
+    def recent_events(self, limit: int = 50, topic_prefix: str | None = None, device_id: str | None = None,
+                      since: datetime | None = None) -> list[dict]:
+        return self._event_log.recent(min(max(limit, 1), 1000), topic_prefix, device_id, since)
+
+    def event_stats(self, since: datetime | None = None) -> dict:
+        return {"total": len(self._event_log), "by_topic": self._event_log.stats(since)}
 
     # ================================================================== odalar
     def list_rooms(self) -> list[dict]:

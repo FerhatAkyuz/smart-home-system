@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
@@ -113,9 +114,15 @@ async def redo(home: Home):
     return home.redo()
 
 
-@router.get("/events", tags=["Geçmiş"], summary="Son domain olayları")
-async def events(home: Home, limit: int = 50, topic: str | None = None):
-    return home.recent_events(limit, topic)
+@router.get("/events", tags=["Geçmiş"], summary="Domain olayları (kalıcı, filtrelenebilir)")
+async def events(home: Home, limit: int = 50, topic: str | None = None, device_id: str | None = None,
+                 since: datetime | None = None):
+    return home.recent_events(limit, topic, device_id, since)
+
+
+@router.get("/events/stats", tags=["Geçmiş"], summary="Olay sayıları (konu bazında)")
+async def event_stats(home: Home, since: datetime | None = None):
+    return home.event_stats(since)
 
 
 # --------------------------------------------------------------- kullanıcılar

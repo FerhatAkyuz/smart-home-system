@@ -29,7 +29,13 @@ from smarthome.application.notifications import (
     QuietHoursFilter,
     build_default_chain,
 )
-from smarthome.application.ports import DeviceRepository, KeyValueStore, RoomRepository, UserRepository
+from smarthome.application.ports import (
+    DeviceRepository,
+    EventStore,
+    KeyValueStore,
+    RoomRepository,
+    UserRepository,
+)
 from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
@@ -39,6 +45,7 @@ from smarthome.infrastructure.config import SettingsData
 from smarthome.infrastructure.factory import DeviceFactory, default_factory
 from smarthome.infrastructure.persistence.memory import (
     InMemoryDeviceRepository,
+    InMemoryEventStore,
     InMemoryKeyValueStore,
     InMemoryRoomRepository,
     InMemoryUserRepository,
@@ -95,6 +102,7 @@ def build_container(
         from smarthome.infrastructure.persistence.sqlite import (
             SQLiteDatabase,
             SQLiteDeviceRepository,
+            SQLiteEventStore,
             SQLiteKeyValueStore,
             SQLiteRoomRepository,
             SQLiteUserRepository,
@@ -105,15 +113,17 @@ def build_container(
         device_repo: DeviceRepository = SQLiteDeviceRepository(database, factory)
         user_repo: UserRepository = SQLiteUserRepository(database)
         store: KeyValueStore = SQLiteKeyValueStore(database)
+        event_store: EventStore = SQLiteEventStore(database)
     else:
         room_repo, device_repo = InMemoryRoomRepository(), InMemoryDeviceRepository()
         user_repo, store = InMemoryUserRepository(), InMemoryKeyValueStore()
+        event_store = InMemoryEventStore()
 
     devices = DeviceService(device_repo, room_repo, bus)
     rooms = RoomService(room_repo, device_repo)
     invoker = CommandInvoker()
     scheduler = Scheduler(bus, clock=clock)
-    event_log = EventLog(bus)
+    event_log = EventLog(bus, event_store)
     scenes = SceneService(store, devices, invoker, bus)
     meter = EnergyMeter(devices, store, clock=clock)
     energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh, meter=meter)

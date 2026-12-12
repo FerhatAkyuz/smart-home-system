@@ -36,7 +36,7 @@ flowchart TB
         PROXY["AuthorizationProxy"]
         SVC["DeviceService · SceneService · RuleEngine<br/>EnergyManager · SecurityService · NotificationService"]
         BUS(("EventBus"))
-        PORTS{{"Portlar:<br/>Repository · KeyValueStore<br/>DeviceFactoryPort · NotificationChannel"}}
+        PORTS{{"Portlar:<br/>Repository · KeyValueStore · EventStore<br/>DeviceFactoryPort · NotificationChannel"}}
     end
 
     subgraph Domain["Domain Katmanı (domain)"]
@@ -92,7 +92,7 @@ src/smarthome/
 │   ├── events.py               #   Domain olayları
 │   └── exceptions.py           #   Hata hiyerarşisi
 ├── application/                # ORTA HALKA — kullanım senaryoları
-│   ├── ports.py                #   Repository, KeyValueStore, DeviceFactoryPort, NotificationChannel
+│   ├── ports.py                #   Repository, KeyValueStore, EventStore, DeviceFactoryPort, NotificationChannel
 │   ├── event_bus.py            #   EventBus (Observer / Mediator)
 │   ├── devices.py              #   DeviceService, RoomService
 │   ├── commands/               #   Command, Invoker, MacroCommand, Decorator'lar

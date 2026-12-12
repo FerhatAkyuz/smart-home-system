@@ -8,6 +8,7 @@ bellek içi, SQLite vb. Test ederken sahte (fake) uygulamalar takılabilir.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 from typing import Generic, Iterable, TypeVar
 
 from smarthome.domain.devices.base import Device
@@ -68,6 +69,24 @@ class KeyValueStore(ABC):
 
     @abstractmethod
     def remove(self, namespace: str, key: str) -> bool: ...
+
+
+class EventStore(ABC):
+    """Domain olaylarının (JSON sözlükleri) kalıcı deposu."""
+
+    @abstractmethod
+    def append(self, event: dict) -> None: ...
+
+    @abstractmethod
+    def query(self, limit: int = 50, topic_prefix: str | None = None, device_id: str | None = None,
+              since: "datetime | None" = None) -> list[dict]:
+        """En yeniden eskiye sıralı olaylar."""
+
+    @abstractmethod
+    def count(self) -> int: ...
+
+    @abstractmethod
+    def count_by_topic(self, since: "datetime | None" = None) -> dict[str, int]: ...
 
 
 class DeviceFactoryPort(ABC):
