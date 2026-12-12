@@ -1,0 +1,126 @@
+"""Domain olayları (Domain Events).
+
+Domain nesneleri bir şey olduğunda olay *kaydeder*; uygulama katmanı bu
+olayları ``EventBus`` üzerinden yayınlar. Böylece domain, kimin dinlediğini
+bilmek zorunda kalmaz (gevşek bağlılık).
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, ClassVar
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+@dataclass(frozen=True)
+class DomainEvent:
+    """Tüm olayların temel sınıfı. ``TOPIC`` abonelik anahtarıdır."""
+
+    TOPIC: ClassVar[str] = "event"
+
+    event_id: str = field(default_factory=lambda: uuid.uuid4().hex, kw_only=True)
+    occurred_at: datetime = field(default_factory=_now, kw_only=True)
+
+    @property
+    def topic(self) -> str:
+        return self.TOPIC
+
+    def to_dict(self) -> dict[str, Any]:
+        data = {k: v for k, v in self.__dict__.items()}
+        data["occurred_at"] = self.occurred_at.isoformat()
+        data["topic"] = self.topic
+        return data
+
+
+@dataclass(frozen=True)
+class DeviceStateChanged(DomainEvent):
+    TOPIC: ClassVar[str] = "device.state_changed"
+
+    device_id: str
+    device_type: str
+    room_id: str | None
+    attribute: str
+    old_value: Any
+    new_value: Any
+
+
+@dataclass(frozen=True)
+class SensorReported(DomainEvent):
+    TOPIC: ClassVar[str] = "sensor.reported"
+
+    device_id: str
+    device_type: str
+    room_id: str | None
+    attribute: str
+    value: Any
+
+
+@dataclass(frozen=True)
+class DeviceConnectivityChanged(DomainEvent):
+    TOPIC: ClassVar[str] = "device.connectivity_changed"
+
+    device_id: str
+    online: bool
+
+
+@dataclass(frozen=True)
+class DeviceRegistered(DomainEvent):
+    TOPIC: ClassVar[str] = "device.registered"
+
+    device_id: str
+    device_type: str
+    room_id: str | None
+
+
+@dataclass(frozen=True)
+class DeviceRemoved(DomainEvent):
+    TOPIC: ClassVar[str] = "device.removed"
+
+    device_id: str
+
+
+@dataclass(frozen=True)
+class SecurityModeChanged(DomainEvent):
+    TOPIC: ClassVar[str] = "security.mode_changed"
+
+    old_mode: str
+    new_mode: str
+
+
+@dataclass(frozen=True)
+class AlarmTriggered(DomainEvent):
+    TOPIC: ClassVar[str] = "security.alarm_triggered"
+
+    reason: str
+    device_id: str | None = None
+    severity: str = "critical"
+
+
+@dataclass(frozen=True)
+class SceneActivated(DomainEvent):
+    TOPIC: ClassVar[str] = "scene.activated"
+
+    scene_id: str
+    scene_name: str
+
+
+@dataclass(frozen=True)
+class RuleFired(DomainEvent):
+    TOPIC: ClassVar[str] = "automation.rule_fired"
+
+    rule_id: str
+    rule_name: str
+    trigger_event_id: str
+
+
+@dataclass(frozen=True)
+class EnergyModeChanged(DomainEvent):
+    TOPIC: ClassVar[str] = "energy.mode_changed"
+
+    old_mode: str
+    new_mode: str
