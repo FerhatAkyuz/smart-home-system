@@ -1,0 +1,293 @@
+"""SmartHomeFacade — Facade deseni.
+
+Alt sistemler (cihazlar, odalar, komutlar, sahneler, kurallar, enerji,
+güvenlik, bildirimler, kullanıcılar) kendi başına karmaşıktır. Facade,
+sunum katmanına (REST API, CLI, testler) **tek ve sade** bir giriş noktası
+sunar. API katmanı hiçbir alt sistemi doğrudan tanımaz.
+
+Metotlardaki ``@requires`` işaretleri ``AuthorizationProxy`` tarafından
+okunur; facade'ın kendisi yetki denetimi yapmaz (SRP).
+"""
+
+from __future__ import annotations
+
+import secrets
+from typing import Any
+
+from smarthome.application.access import requires
+from smarthome.application.automation import RuleEngine, RuleService
+from smarthome.application.commands import CommandInvoker, LoggingCommand, SetAttributeCommand
+from smarthome.application.devices import DeviceService, RoomService
+from smarthome.application.energy import EnergyManager
+from smarthome.application.event_log import EventLog
+from smarthome.application.notifications import NotificationService
+from smarthome.application.ports import DeviceFactoryPort, UserRepository
+from smarthome.application.scenes import SceneService
+from smarthome.application.security import SecurityService
+from smarthome.domain.devices.base import Device
+from smarthome.domain.exceptions import AuthenticationError, InvalidValueError
+from smarthome.domain.home import build_home_tree
+from smarthome.domain.users import Permission, Role, User
+
+
+class SmartHomeFacade:
+    def __init__(
+        self,
+        home_name: str,
+        devices: DeviceService,
+        rooms: RoomService,
+        factory: DeviceFactoryPort,
+        invoker: CommandInvoker,
+        scenes: SceneService,
+        rules: RuleService,
+        engine: RuleEngine,
+        energy: EnergyManager,
+        security: SecurityService,
+        notifications: NotificationService,
+        users: UserRepository,
+        event_log: EventLog,
+    ) -> None:
+        self.home_name = home_name
+        self._devices = devices
+        self._rooms = rooms
+        self._factory = factory
+        self._invoker = invoker
+        self._scenes = scenes
+        self._rules = rules
+        self._engine = engine
+        self._energy = energy
+        self._security = security
+        self._notifications = notifications
+        self._users = users
+        self._event_log = event_log
+
+    # ================================================================ kimlik
+    def authenticate(self, token: str | None) -> User:
+        user = self._users.by_token(token or "")
+        if user is None:
+            raise AuthenticationError("Geçersiz veya eksik erişim anahtarı")
+        return user
+
+    # ================================================================ cihazlar
+    def get_device(self, device_id: str) -> Device:
+        return self._devices.get(device_id)
+
+    def list_devices(self, room_id: str | None = None, device_type: str | None = None) -> list[dict]:
+        return [d.to_dict() for d in self._devices.list(room_id, device_type)]
+
+    def device_details(self, device_id: str) -> dict:
+        return self._devices.get(device_id).to_dict()
+
+    def device_catalog(self) -> list[dict]:
+        return self._factory.catalog()
+
+    @requires(Permission.CONTROL_DEVICES)
+    def control_device(self, device_id: str, attribute: str, value: Any, actor: str = "system") -> dict:
+        command = LoggingCommand(SetAttributeCommand(self._devices, device_id, attribute, value))
+        self._invoker.execute(command, actor=actor)
+        return self._devices.get(device_id).to_dict()
+
+    @requires(Permission.MANAGE_DEVICES)
+    def add_device(self, device_type: str, name: str, room_id: str | None = None, vendor: str = "generic") -> dict:
+        if not name.strip():
+            raise InvalidValueError("Cihaz adı boş olamaz")
+        device = self._factory.create(device_type, name.strip(), room_id, vendor)
+        return self._devices.register(device).to_dict()
+
+    @requires(Permission.MANAGE_DEVICES)
+    def update_device(self, device_id: str, name: str | None = None, room_id: str | None = None) -> dict:
+        return self._devices.rename(device_id, name or "", room_id).to_dict()
+
+    @requires(Permission.MANAGE_DEVICES)
+    def remove_device(self, device_id: str) -> None:
+        self._devices.remove(device_id)
+
+    # ============================================================ geçmiş/undo
+    @requires(Permission.CONTROL_DEVICES)
+    def undo(self, actor: str = "system") -> dict:
+        return self._invoker.undo(actor).to_dict()
+
+    @requires(Permission.CONTROL_DEVICES)
+    def redo(self, actor: str = "system") -> dict:
+        return self._invoker.redo(actor).to_dict()
+
+    def command_history(self, limit: int = 50) -> dict:
+        return {"can_undo": self._invoker.can_undo, "can_redo": self._invoker.can_redo,
+                "items": self._invoker.history(limit)}
+
+    def recent_events(self, limit: int = 50, topic_prefix: str | None = None) -> list[dict]:
+        return self._event_log.recent(limit, topic_prefix)
+
+    # ================================================================== odalar
+    def list_rooms(self) -> list[dict]:
+        result = []
+        for room in self._rooms.list():
+            devices = self._devices.list(room_id=room.id)
+            result.append({**room.to_dict(), "device_count": len(devices),
+                           "power_watts": round(sum(d.power_consumption_watts() for d in devices), 2)})
+        return result
+
+    @requires(Permission.MANAGE_DEVICES)
+    def create_room(self, name: str, floor: str = "Zemin Kat", icon: str = "🏠") -> dict:
+        if not name.strip():
+            raise InvalidValueError("Oda adı boş olamaz")
+        return self._rooms.create(name.strip(), floor, icon).to_dict()
+
+    @requires(Permission.MANAGE_DEVICES)
+    def delete_room(self, room_id: str) -> None:
+        self._rooms.delete(room_id)
+
+    def home_tree(self) -> dict:
+        return build_home_tree(self.home_name, self._rooms.list(), self._devices.list()).to_tree()
+
+    # ================================================================ sahneler
+    def list_scenes(self) -> list[dict]:
+        return [s.to_dict() for s in self._scenes.list()]
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def create_scene(self, name: str, actions: list[dict], icon: str = "✨") -> dict:
+        builder = self._scenes.builder(name).icon(icon)
+        for a in actions:
+            builder.set(a["device_id"], a["attribute"], a["value"])
+        return self._scenes.save(builder.build()).to_dict()
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def capture_scene(self, name: str, device_ids: list[str], icon: str = "📸") -> dict:
+        """Seçili cihazların ŞU ANKİ durumundan sahne oluşturur (Memento benzeri anlık görüntü)."""
+        builder = self._scenes.builder(name).icon(icon)
+        for device_id in device_ids:
+            device = self._devices.get(device_id)
+            for attr, spec in device.ATTRIBUTES.items():
+                if spec.writable:
+                    builder.set(device_id, attr, device.get(attr))
+        return self._scenes.save(builder.build()).to_dict()
+
+    @requires(Permission.CONTROL_DEVICES)
+    def activate_scene(self, scene_id: str, actor: str = "system") -> dict:
+        macro = self._scenes.activate(scene_id, actor=actor)
+        return {"scene_id": scene_id, "failures": [{"action": a, "error": e} for a, e in macro.failures]}
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def duplicate_scene(self, scene_id: str, new_name: str) -> dict:
+        return self._scenes.duplicate(scene_id, new_name).to_dict()
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def delete_scene(self, scene_id: str) -> None:
+        self._scenes.delete(scene_id)
+
+    # ================================================================ kurallar
+    def list_rules(self) -> list[dict]:
+        return [r.to_dict() for r in self._rules.list()]
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def create_rule(self, data: dict) -> dict:
+        return self._rules.create(data).to_dict()
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def update_rule(self, rule_id: str, data: dict) -> dict:
+        return self._rules.update(rule_id, data).to_dict()
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def set_rule_enabled(self, rule_id: str, enabled: bool) -> dict:
+        return self._rules.set_enabled(rule_id, enabled).to_dict()
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def delete_rule(self, rule_id: str) -> None:
+        self._rules.delete(rule_id)
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def run_rule(self, rule_id: str) -> dict:
+        return self._engine.run_now(rule_id)
+
+    def rule_log(self, limit: int = 50) -> list[dict]:
+        return list(reversed(self._engine.log[-limit:]))
+
+    # ================================================================== enerji
+    def energy_report(self) -> dict:
+        return self._energy.report()
+
+    def energy_history(self) -> list[dict]:
+        return self._energy.history()
+
+    def energy_modes(self) -> list[dict]:
+        return self._energy.strategies()
+
+    @requires(Permission.CONTROL_DEVICES)
+    def set_energy_mode(self, mode: str, actor: str = "system") -> dict:
+        macro = self._energy.apply(mode, actor=actor)
+        return {"mode": mode, "changes": len(macro.commands), "failures": len(macro.failures)}
+
+    # ================================================================ güvenlik
+    def security_status(self) -> dict:
+        return self._security.status()
+
+    @requires(Permission.MANAGE_SECURITY)
+    def arm_security(self, mode: str, pin: str) -> dict:
+        return self._security.arm(mode, pin)
+
+    @requires(Permission.MANAGE_SECURITY)
+    def disarm_security(self, pin: str) -> dict:
+        return self._security.disarm(pin)
+
+    @requires(Permission.MANAGE_USERS)
+    def reset_security_lockout(self) -> dict:
+        return self._security.reset_lockout()
+
+    @requires(Permission.MANAGE_USERS)
+    def change_security_pin(self, old_pin: str, new_pin: str) -> None:
+        self._security.change_pin(old_pin, new_pin)
+
+    # ============================================================= bildirimler
+    def notifications(self, limit: int = 50, unread_only: bool = False) -> dict:
+        return {"unread": self._notifications.unread_count(),
+                "items": self._notifications.inbox(limit, unread_only),
+                "chain": self._notifications.chain_description()}
+
+    def mark_notifications_read(self) -> dict:
+        return {"marked": self._notifications.mark_all_read()}
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def send_notification(self, title: str, message: str, severity: str = "info") -> dict:
+        return self._notifications.notify(title, message, severity).to_dict()
+
+    # =============================================================== kullanıcı
+    @requires(Permission.MANAGE_USERS)
+    def list_users(self) -> list[dict]:
+        return [u.to_dict() for u in self._users.list()]
+
+    @requires(Permission.MANAGE_USERS)
+    def create_user(self, name: str, role: str) -> dict:
+        try:
+            role_enum = Role(role)
+        except ValueError:
+            raise InvalidValueError(f"Geçersiz rol: {role}") from None
+        if not name.strip():
+            raise InvalidValueError("Kullanıcı adı boş olamaz")
+        user = User(id=secrets.token_hex(4), name=name.strip(), role=role_enum)
+        self._users.save(user)
+        return user.to_dict(include_token=True)
+
+    @requires(Permission.MANAGE_USERS)
+    def delete_user(self, user_id: str) -> None:
+        if not self._users.delete(user_id):
+            raise InvalidValueError(f"Kullanıcı bulunamadı: {user_id}")
+
+    # ================================================================== özet
+    def dashboard(self) -> dict:
+        devices = self._devices.list()
+        report = self._energy.report()
+        return {
+            "home_name": self.home_name,
+            "device_count": len(devices),
+            "online_count": sum(1 for d in devices if d.online),
+            "lights_on": sum(1 for d in devices if d.type.value == "light" and d.get("power")),
+            "room_count": len(self._rooms.list()),
+            "security": self._security.status(),
+            "energy_mode": self._energy.current_mode,
+            "total_watts": report["total_watts"],
+            "estimated_daily_cost": report["estimated_daily_cost"],
+            "unread_notifications": self._notifications.unread_count(),
+            "active_rules": sum(1 for r in self._rules.list() if r.enabled),
+            "scene_count": len(self._scenes.list()),
+        }
+

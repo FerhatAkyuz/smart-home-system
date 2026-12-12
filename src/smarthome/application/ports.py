@@ -70,6 +70,18 @@ class KeyValueStore(ABC):
     def remove(self, namespace: str, key: str) -> bool: ...
 
 
+class DeviceFactoryPort(ABC):
+    """Cihaz tipine (ve satıcıya) göre doğru ``Device`` alt sınıfını üretir."""
+
+    @abstractmethod
+    def create(self, device_type: str, name: str, room_id: str | None = None,
+               vendor: str = "generic", device_id: str | None = None) -> Device: ...
+
+    @abstractmethod
+    def catalog(self) -> list[dict]:
+        """Desteklenen tip/satıcı kombinasyonları."""
+
+
 class NotificationChannel(ABC):
     """Bildirimin fiziksel olarak iletildiği kanal (e-posta, SMS, push...)."""
 
