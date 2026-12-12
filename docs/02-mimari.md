@@ -76,6 +76,13 @@ infrastructure  ──►  application (portları uygular)  ──►  domain
 Bu kural, testlerde bir framework başlatmadan iş mantığının tamamının
 doğrulanmasını sağlar (bkz. `tests/unit`).
 
+> **Kural otomatik denetlenir (v1.1).** `tests/architecture/test_dependency_rules.py`
+> tüm kaynak dosyaların import ifadelerini AST ile tarar; `domain`'in dış
+> bağımlılığı, `application`'ın `sqlite3`/FastAPI/altyapı import etmesi,
+> `api`'nin repository'lere doğrudan erişmesi, router'ların proxy'yi atlaması
+> veya katmanlar arası döngü **CI'ı kırar**. Mimari, belgede değil kodda korunur
+> (*architecture fitness function*).
+
 ## 2.2 Paket Yapısı
 
 ```

@@ -14,6 +14,8 @@
 * **Deterministiklik:** Saat (`clock`) ve simülatör tohumu (`seed`) enjekte
   edilir; zamana bağlı kurallar ve rastgele sensör olayları tekrar
   üretilebilir.
+* **Mimari uygunluk testleri** (`tests/architecture`) katman bağımlılık
+  kuralını AST analiziyle zorunlu kılar.
 * **Uçtan uca testler** FastAPI `TestClient` ile gerçek HTTP ve WebSocket
   trafiği üzerinden çalışır.
 
