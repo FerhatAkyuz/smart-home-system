@@ -87,6 +87,19 @@ class NothingToRedoError(SmartHomeError):
     code = "NOTHING_TO_REDO"
 
 
+class VersionConflictError(SmartHomeError):
+    """İstemcinin gördüğü sürüm eskimiş: cihaz bu arada başka biri tarafından değişti."""
+
+    code = "VERSION_CONFLICT"
+
+    def __init__(self, device_id: str, expected: int, actual: int):
+        super().__init__(
+            f"{device_id} siz görüntüledikten sonra değişti (beklenen sürüm {expected}, güncel {actual}). "
+            "Güncel durumu yükleyip tekrar deneyin."
+        )
+        self.device_id, self.expected, self.actual = device_id, expected, actual
+
+
 class UndoConflictError(SmartHomeError):
     """Geri alınmak istenen değer bu arada başka biri tarafından değiştirilmiş."""
 

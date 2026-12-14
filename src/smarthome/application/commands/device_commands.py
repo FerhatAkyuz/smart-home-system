@@ -15,8 +15,11 @@ _UNSET = object()
 class SetAttributeCommand(Command):
     """Bir cihazın bir özniteliğini değiştirir; eski değeri saklayarak geri alır."""
 
-    def __init__(self, devices: DeviceService, device_id: str, attribute: str, value: Any) -> None:
+    def __init__(
+        self, devices: DeviceService, device_id: str, attribute: str, value: Any, expected_version: int | None = None
+    ) -> None:
         self._devices = devices
+        self._expected_version = expected_version  # yalnızca ilk çalıştırmada denetlenir
         self.device_id = device_id
         self.attribute = attribute
         self.value = value
@@ -24,7 +27,10 @@ class SetAttributeCommand(Command):
         self._applied: Any = _UNSET
 
     def execute(self) -> None:
-        self._previous = self._devices.set_attribute(self.device_id, self.attribute, self.value)
+        self._previous = self._devices.set_attribute(
+            self.device_id, self.attribute, self.value, expected_version=self._expected_version
+        )
+        self._expected_version = None  # redo, kullanıcının kendi işlemidir; tekrar denetlenmez
         self.snapshot()
 
     def snapshot(self) -> None:

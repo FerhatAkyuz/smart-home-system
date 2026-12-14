@@ -17,7 +17,12 @@ from smarthome.application.event_bus import EventBus
 from smarthome.application.ports import DeviceRepository, RoomRepository
 from smarthome.domain.devices.base import Device, Sensor
 from smarthome.domain.events import DeviceHeartbeat, DeviceRegistered, DeviceRemoved
-from smarthome.domain.exceptions import DeviceNotFoundError, InvalidValueError, RoomNotFoundError
+from smarthome.domain.exceptions import (
+    DeviceNotFoundError,
+    InvalidValueError,
+    RoomNotFoundError,
+    VersionConflictError,
+)
 from smarthome.domain.home import Room
 
 
@@ -41,8 +46,10 @@ class DeviceService:
         return devices
 
     # ------------------------------------------------------------- komutlar
-    def set_attribute(self, device_id: str, attribute: str, value: Any) -> Any:
+    def set_attribute(self, device_id: str, attribute: str, value: Any, expected_version: int | None = None) -> Any:
         device = self.get(device_id)
+        if expected_version is not None and device.version != expected_version:
+            raise VersionConflictError(device_id, expected_version, device.version)
         try:
             old = device.set_attribute(attribute, value)
         finally:

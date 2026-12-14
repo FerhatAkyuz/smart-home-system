@@ -93,6 +93,7 @@ class DeviceFactory(DeviceFactoryPort):
             "room_id": device.room_id,
             "online": device.online,
             "state": device.state,
+            "version": device.version,
         }
 
     def from_record(self, record: dict) -> Device:
@@ -103,6 +104,7 @@ class DeviceFactory(DeviceFactoryPort):
             device_id=record["id"],
             state=record.get("state") or {},
             online=bool(record.get("online", True)),
+            version=int(record.get("version") or 0),
         )
 
 

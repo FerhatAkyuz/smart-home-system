@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Header, Response
 
 from smarthome.api import schemas as s
 from smarthome.api.dependencies import get_home
 from smarthome.application.access import AuthorizationProxy
+from smarthome.domain.exceptions import InvalidValueError
 
 Home = Annotated[AuthorizationProxy, Depends(get_home)]
 router = APIRouter(prefix="/api", tags=["Cihazlar & Odalar"])
@@ -29,9 +30,25 @@ async def device_health(home: Home):
     return home.device_health()
 
 
+def _etag(version: int) -> str:
+    return f'W/"{version}"'
+
+
+def _parse_if_match(value: str | None) -> int | None:
+    """``If-Match: W/"7"`` / ``"7"`` / ``7`` → 7; geçersiz biçim 422."""
+    if not value or value.strip() == "*":
+        return None
+    raw = value.strip().removeprefix("W/").strip('"')
+    if not raw.isdigit():
+        raise InvalidValueError("If-Match başlığı cihaz sürümü (ETag) olmalı")
+    return int(raw)
+
+
 @router.get("/devices/{device_id}")
-async def get_device(device_id: str, home: Home):
-    return home.device_details(device_id)
+async def get_device(device_id: str, home: Home, response: Response):
+    data = home.device_details(device_id)
+    response.headers["ETag"] = _etag(data["version"])
+    return data
 
 
 @router.post("/devices", status_code=201, summary="Yeni cihaz ekle (Factory)")
@@ -51,8 +68,17 @@ async def remove_device(device_id: str, home: Home):
 
 
 @router.post("/devices/{device_id}/control", summary="Cihaz özniteliğini değiştir (Command, geri alınabilir)")
-async def control_device(device_id: str, body: s.ControlRequest, home: Home):
-    return home.control_device(device_id, body.attribute, body.value)
+async def control_device(
+    device_id: str,
+    body: s.ControlRequest,
+    home: Home,
+    response: Response,
+    if_match: str | None = Header(None, description='İyimser kilitleme: GET yanıtındaki ETag (W/"7")'),
+):
+    expected = body.expected_version if body.expected_version is not None else _parse_if_match(if_match)
+    data = home.control_device(device_id, body.attribute, body.value, expected_version=expected)
+    response.headers["ETag"] = _etag(data["version"])
+    return data
 
 
 @router.post("/devices/{device_id}/online", summary="Bağlantı durumunu simüle et")

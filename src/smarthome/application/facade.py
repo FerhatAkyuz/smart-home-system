@@ -100,8 +100,11 @@ class SmartHomeFacade:
         return self._factory.catalog()
 
     @requires(Permission.CONTROL_DEVICES)
-    def control_device(self, device_id: str, attribute: str, value: Any, actor: str = "system") -> dict:
-        command = LoggingCommand(SetAttributeCommand(self._devices, device_id, attribute, value))
+    def control_device(
+        self, device_id: str, attribute: str, value: Any, actor: str = "system", expected_version: int | None = None
+    ) -> dict:
+        """``expected_version`` verilirse iyimser kilitleme: cihaz bu arada değiştiyse 409."""
+        command = LoggingCommand(SetAttributeCommand(self._devices, device_id, attribute, value, expected_version))
         self._invoker.execute(command, actor=actor)
         return self._devices.get(device_id).to_dict()
 

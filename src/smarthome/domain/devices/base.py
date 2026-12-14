@@ -114,7 +114,12 @@ class Device(HomeComponent, ABC):
         vendor: str = "generic",
         state: dict[str, Any] | None = None,
         online: bool = True,
+        version: int = 0,
     ) -> None:
+        #: İyimser kilitleme sürümü: yazılabilir bir öznitelik her değiştiğinde artar.
+        #: Ölçümler (sıcaklık, priz yükü...) sürümü değiştirmez; kullanıcıların
+        #: kararlarını etkileyen *kontrol edilebilir* durum değişince artar.
+        self.version = version
         self._id = device_id or f"{self.TYPE.value}-{uuid.uuid4().hex[:8]}"
         self.name = name
         self.room_id = room_id
@@ -184,6 +189,8 @@ class Device(HomeComponent, ABC):
         if old == value:
             return old
         self._state[attribute] = value
+        if self.ATTRIBUTES[attribute].writable:
+            self.version += 1
         self._record(
             DeviceStateChanged(
                 device_id=self.id,
@@ -247,6 +254,7 @@ class Device(HomeComponent, ABC):
             "capabilities": sorted(c.value for c in self.CAPABILITIES),
             "state": self.state,
             "power_watts": self.power_consumption_watts(),
+            "version": self.version,
         }
 
     def __repr__(self) -> str:  # pragma: no cover

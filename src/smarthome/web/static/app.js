@@ -273,9 +273,16 @@ function updateDeviceCard(device) {
 }
 
 async function control(id, attribute, value) {
-  const device = await attempt(() => api(`/api/devices/${id}/control`, { method: "POST", body: { attribute, value } }));
-  if (device) { updateDeviceCard(device); refreshDashboard(); }
-  else { const d = await api(`/api/devices/${id}`); updateDeviceCard(d); }
+  // İyimser kilitleme: ekranda gördüğümüz sürümü gönderiyoruz
+  const expected_version = state.devices.get(id)?.version;
+  try {
+    const device = await api(`/api/devices/${id}/control`, { method: "POST", body: { attribute, value, expected_version } });
+    updateDeviceCard(device);
+    refreshDashboard();
+  } catch (e) {
+    toast(e.message, "error");
+    updateDeviceCard(await api(`/api/devices/${id}`)); // güncel durumu göster
+  }
 }
 
 // ---- sahneler

@@ -16,6 +16,9 @@ from pydantic import BaseModel, Field
 class ControlRequest(BaseModel):
     attribute: str = Field(..., examples=["power"])
     value: Any = Field(..., examples=[True])
+    expected_version: int | None = Field(
+        None, description="İyimser kilitleme: cihazın görüntülenen sürümü. Değiştiyse 409 VERSION_CONFLICT."
+    )
 
 
 class AddDeviceRequest(BaseModel):

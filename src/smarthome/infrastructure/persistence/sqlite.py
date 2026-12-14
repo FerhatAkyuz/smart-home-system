@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS rooms (
 );
 CREATE TABLE IF NOT EXISTS devices (
     id TEXT PRIMARY KEY, type TEXT NOT NULL, vendor TEXT NOT NULL, name TEXT NOT NULL,
-    room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL, online INTEGER NOT NULL, state TEXT NOT NULL
+    room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL, online INTEGER NOT NULL, state TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE
@@ -64,7 +65,14 @@ class SQLiteDatabase:
         self.conn.execute("PRAGMA foreign_keys = ON")
         self._migrate_plaintext_tokens()
         self.conn.executescript(SCHEMA)
+        self._add_column_if_missing("devices", "version", "INTEGER NOT NULL DEFAULT 0")  # v1.1 → v1.2
         self.lock = threading.RLock()
+
+    def _add_column_if_missing(self, table: str, column: str, ddl: str) -> None:
+        cols = [r[1] for r in self.conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        if column not in cols:
+            with self.conn:
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
     def _migrate_plaintext_tokens(self) -> None:
         """v1.0 veritabanlarında düz metin 'token' sütununu hash'e dönüştürür."""
@@ -109,10 +117,19 @@ class SQLiteDeviceRepository(DeviceRepository):
     def save(self, entity: Device) -> None:
         r = self._factory.to_record(entity)
         self._db.execute(
-            "INSERT INTO devices(id,type,vendor,name,room_id,online,state) VALUES(?,?,?,?,?,?,?) "
+            "INSERT INTO devices(id,type,vendor,name,room_id,online,state,version) VALUES(?,?,?,?,?,?,?,?) "
             "ON CONFLICT(id) DO UPDATE SET type=excluded.type, vendor=excluded.vendor, name=excluded.name, "
-            "room_id=excluded.room_id, online=excluded.online, state=excluded.state",
-            (r["id"], r["type"], r["vendor"], r["name"], r["room_id"], int(r["online"]), json.dumps(r["state"])),
+            "room_id=excluded.room_id, online=excluded.online, state=excluded.state, version=excluded.version",
+            (
+                r["id"],
+                r["type"],
+                r["vendor"],
+                r["name"],
+                r["room_id"],
+                int(r["online"]),
+                json.dumps(r["state"]),
+                r["version"],
+            ),
         )
         self._identity_map[entity.id] = entity
 

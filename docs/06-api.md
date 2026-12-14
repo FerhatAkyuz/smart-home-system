@@ -44,6 +44,7 @@ scrape_configs:
 | 404 | `DEVICE_NOT_FOUND`, `ROOM_NOT_FOUND`, `RULE_NOT_FOUND`, `SCENE_NOT_FOUND` |
 | 409 | `DEVICE_OFFLINE`, `INVALID_TRANSITION`, `NOTHING_TO_UNDO`, `NOTHING_TO_REDO` |
 | 422 | `INVALID_VALUE`, `INVALID_ATTRIBUTE`, `READ_ONLY_ATTRIBUTE`, `UNKNOWN_DEVICE_TYPE`, `RULE_PARSE_ERROR` |
+| 412 | `VERSION_CONFLICT` — iyimser kilitleme: cihaz siz görüntüledikten sonra değişti |
 | 423 | `SECURITY_LOCKED_OUT` |
 | 429 | `RATE_LIMITED` — 60 sn içinde 10 hatalı anahtar denemesi; `Retry-After` başlığı döner |
 
@@ -99,6 +100,16 @@ scrape_configs:
 | GET | `/api/health`, `/api/me`, `/api/dashboard` |
 | GET | `/api/metrics` — Prometheus metin formatı (HTTP RED metrikleri, domain sayaçları, cihaz/enerji/alarm göstergeleri) |
 | WS | `/ws?token=...` — canlı domain olayları |
+
+## İyimser Kilitleme (v1.2)
+
+Her cihazın bir `version` alanı vardır; kontrol edilebilir bir öznitelik
+değiştikçe artar (ölçümler artırmaz). `GET /api/devices/{id}` yanıtı
+`ETag: W/"7"` başlığı döner. Kontrol isteğinde `If-Match: W/"7"` başlığı
+veya gövdede `"expected_version": 7` gönderilirse, cihaz bu arada başka
+biri tarafından değiştirildiyse istek **412 VERSION_CONFLICT** ile
+reddedilir (kayıp güncelleme / *lost update* önlenir). Başlık
+gönderilmezse eski davranış (son yazan kazanır) korunur.
 
 ## Örnekler
 
