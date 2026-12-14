@@ -13,6 +13,11 @@ class Trigger(ABC):
     @abstractmethod
     def matches(self, event: DomainEvent) -> bool: ...
 
+    @property
+    @abstractmethod
+    def topic(self) -> str:
+        """Bu tetikleyicinin dinlediği olay konusu (kural motoru indeksi için)."""
+
     @abstractmethod
     def to_dict(self) -> dict: ...
 
@@ -32,6 +37,10 @@ class EventTrigger(Trigger):
     value: Any = None
     above: float | None = None
     below: float | None = None
+
+    @property
+    def topic(self) -> str:
+        return self.event
 
     def matches(self, event: DomainEvent) -> bool:
         if event.topic != self.event:
@@ -67,6 +76,10 @@ class TimeTrigger(Trigger):
     at: str
     weekdays: tuple[int, ...] | None = None
 
+    @property
+    def topic(self) -> str:
+        return ClockTicked.TOPIC
+
     def matches(self, event: DomainEvent) -> bool:
         if not isinstance(event, ClockTicked) or event.hhmm != self.at:
             return False
@@ -90,6 +103,10 @@ class SunTrigger(Trigger):
     sun: str  # "sunrise" | "sunset"
     offset_minutes: int = 0
     weekdays: tuple[int, ...] | None = None
+
+    @property
+    def topic(self) -> str:
+        return ClockTicked.TOPIC
 
     def matches(self, event: DomainEvent) -> bool:
         if not isinstance(event, ClockTicked):

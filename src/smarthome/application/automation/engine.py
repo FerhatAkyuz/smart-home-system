@@ -136,6 +136,27 @@ class RuleService:
     def __init__(self, store: KeyValueStore, validator: RuleValidator | None = None) -> None:
         self._store = store
         self.validator = validator
+        # v1.2 performans: ayrıştırılmış kurallar önbelleği + konu indeksi.
+        # Önceden her olayda tüm kurallar JSON'dan yeniden ayrıştırılıyordu (500 kuralda 7 ms/olay).
+        self._cache: dict[str, Rule] | None = None
+        self._by_topic: dict[str, list[Rule]] | None = None
+
+    def _load(self) -> dict[str, Rule]:
+        if self._cache is None:
+            self._cache = {k: Rule.from_dict(v) for k, v in self._store.all(self.NAMESPACE).items()}
+            self._by_topic = None
+        return self._cache
+
+    def candidates(self, topic: str) -> list[Rule]:
+        """Bu konuyu dinleyen etkin kurallar (önbellekten, ayrıştırma yok)."""
+        cache = self._load()
+        if self._by_topic is None:
+            index: dict[str, list[Rule]] = {}
+            for rule in cache.values():
+                if rule.enabled:
+                    index.setdefault(rule.trigger.topic, []).append(rule)
+            self._by_topic = index
+        return self._by_topic.get(topic, [])
 
     def _check(self, rule: Rule) -> None:
         """Anlamsal doğrulama + döngü analizi (doğrulayıcı verilmişse)."""
@@ -152,13 +173,15 @@ class RuleService:
         return self.validator.analysis(self.list())
 
     def list(self) -> list[Rule]:
-        return [Rule.from_dict(v) for v in self._store.all(self.NAMESPACE).values()]
+        """Önbellekteki kurallar (salt okunur kullanım içindir; değiştirmek için ``get``)."""
+        return list(self._load().values())
 
     def get(self, rule_id: str) -> Rule:
-        data = self._store.get(self.NAMESPACE, rule_id)
-        if data is None:
+        """Değiştirilebilir bir kopya döndürür: doğrulama başarısız olursa önbellek bozulmaz."""
+        rule = self._load().get(rule_id)
+        if rule is None:
             raise RuleNotFoundError(f"Kural bulunamadı: {rule_id}")
-        return Rule.from_dict(data)
+        return Rule.from_dict(rule.to_dict())
 
     def create(self, data: dict) -> Rule:
         rule = Rule.from_dict({**data, "id": data.get("id")})
@@ -168,6 +191,11 @@ class RuleService:
 
     def save(self, rule: Rule) -> None:
         self._store.put(self.NAMESPACE, rule.id, rule.to_dict())
+        cache = self._load()
+        previous = cache.get(rule.id)
+        cache[rule.id] = rule
+        if previous is None or previous is not rule or previous.enabled != rule.enabled:
+            self._by_topic = None  # yapısal değişiklik → indeksi yeniden kur
 
     def update(self, rule_id: str, data: dict) -> Rule:
         current = self.get(rule_id).to_dict()
@@ -187,6 +215,8 @@ class RuleService:
     def delete(self, rule_id: str) -> None:
         if not self._store.remove(self.NAMESPACE, rule_id):
             raise RuleNotFoundError(f"Kural bulunamadı: {rule_id}")
+        self._load().pop(rule_id, None)
+        self._by_topic = None
 
 
 class RuleEngine:
@@ -227,7 +257,7 @@ class RuleEngine:
         if isinstance(event, RuleFired):
             return  # kendi olaylarımızla kural tetiklemeyiz
         now = self._clock()
-        for rule in self._rules.list():
+        for rule in list(self._rules.candidates(event.topic)):  # yalnızca bu konuyu dinleyen kurallar
             if not rule.enabled or not rule.trigger.matches(event) or rule.in_cooldown(now):
                 continue
             ctx = RuleContext(

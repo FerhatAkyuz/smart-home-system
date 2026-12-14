@@ -156,7 +156,7 @@ flowchart LR
 | NFR-05 | **Güvenlik** | Yetkisiz işlem sunum katmanında unutulamamalıdır. | API yalnızca `AuthorizationProxy` görür |
 | NFR-06 | **Dayanıklılık** | Bir olay işleyicisinin hatası diğerlerini etkilememeli; sonsuz kural döngüsü sistemi kilitlememelidir. | EventBus hata izolasyonu + `max_cascade` |
 | NFR-07 | **Dayanıklılık** | Sahnedeki tek bir çevrimdışı cihaz tüm sahneyi bozmamalıdır. | `MacroCommand(best_effort=True)` |
-| NFR-08 | **Performans** | Cihaz komutuna yanıt süresi < 50 ms (yerel). | Bellek içi Identity Map, senkron olay kuyruğu |
+| NFR-08 | **Performans** | Cihaz komutuna yanıt süresi < 50 ms (yerel). | Bellek içi Identity Map, senkron olay kuyruğu; **v1.2'de ölçüldü** (HTTP p95 2–4 ms), kural önbelleği + konu indeksi, `tests/performance` (bkz. 07-performans.md) |
 | NFR-09 | **Kullanılabilirlik** | Arayüz Türkçe, mobil uyumlu ve canlı güncellenen olmalıdır. | Duyarlı CSS, WebSocket |
 | NFR-10 | **Taşınabilirlik** | Tek komutla (Docker veya pip) çalıştırılabilmelidir. | `Dockerfile`, `docker-compose.yml`, `pyproject.toml` |
 | NFR-11 | **Gözlemlenebilirlik** | Tüm domain olayları ve komutlar izlenebilmelidir. | EventLog, CommandInvoker audit, `/api/events`; Prometheus `/api/metrics`, `X-Request-ID` (v1.1) |
