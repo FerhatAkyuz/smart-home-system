@@ -56,6 +56,30 @@ class DeviceService:
             self._commit(device)
         return old
 
+    def writable_state(self, device_id: str) -> dict[str, Any]:
+        device = self.get(device_id)
+        return {k: device.get(k) for k, spec in device.ATTRIBUTES.items() if spec.writable}
+
+    def restore_state(self, device_id: str, target: dict[str, Any], max_passes: int = 4) -> None:
+        """Cihazı hedef duruma getirir (Memento'dan geri dönüş).
+
+        Cihaz kancaları yan etki üretebilir (ör. parlaklık > 0 → ışık açılır);
+        tek geçişte yazılan bir değer bir sonrakini bozabilir. Bu yüzden hedefe
+        ulaşılana kadar (sabit nokta) farklı kalan öznitelikler yeniden yazılır.
+        Kancalar atlanmaz: satıcı adaptörleri (Lumi, ThermoCo) her değişikliği görür.
+        """
+        device = self.get(device_id)
+        try:
+            for _ in range(max_passes):
+                diffs = {k: v for k, v in target.items() if device.get(k) != v}
+                if not diffs:
+                    return
+                for attribute, value in diffs.items():
+                    device.set_attribute(attribute, value)
+        finally:
+            self._commit(device)
+        raise InvalidValueError(f"{device_id} hedef duruma getirilemedi: {target}")  # pragma: no cover
+
     def report(self, device_id: str, attribute: str, value: Any) -> None:
         device = self.get(device_id)
         if not isinstance(device, Sensor):

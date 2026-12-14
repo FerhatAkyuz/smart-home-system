@@ -9,11 +9,20 @@ from smarthome.application.commands.base import Command
 from smarthome.application.devices import DeviceService
 from smarthome.domain.exceptions import UndoConflictError
 
-_UNSET = object()
-
 
 class SetAttributeCommand(Command):
-    """Bir cihazın bir özniteliğini değiştirir; eski değeri saklayarak geri alır."""
+    """Bir cihazın bir özniteliğini değiştirir ve **yan etkileriyle birlikte** geri alır.
+
+    v1.1'de yalnızca hedef özniteliğin eski değeri saklanıyordu. Hypothesis
+    özellik testleri bunun yetmediğini gösterdi: parlaklığı 0 yapmak ışığı da
+    kapatıyor (cihaz kancası), geri alma ise yalnızca parlaklığı geri
+    getirdiği için ışık yanlış durumda kalıyordu.
+
+    Artık komut çalışmadan önce ve sonra cihazın yazılabilir durumunun
+    anlık görüntüsünü alır (Memento). Değişen *her* öznitelik kaydedilir;
+    geri alma bunları sabit nokta yöntemiyle geri yükler ve dokunmadığı
+    öznitelikleri geri alma anındaki değerlerinde tutar.
+    """
 
     def __init__(
         self, devices: DeviceService, device_id: str, attribute: str, value: Any, expected_version: int | None = None
@@ -23,33 +32,40 @@ class SetAttributeCommand(Command):
         self.device_id = device_id
         self.attribute = attribute
         self.value = value
-        self._previous: Any = _UNSET
-        self._applied: Any = _UNSET
+        self._before: dict[str, Any] = {}  # değişen özniteliklerin önceki değerleri (memento)
+        self._after: dict[str, Any] = {}  # aynı özniteliklerin komut sonrası değerleri
+        self._executed = False
 
     def execute(self) -> None:
-        self._previous = self._devices.set_attribute(
-            self.device_id, self.attribute, self.value, expected_version=self._expected_version
-        )
+        before = self._devices.writable_state(self.device_id)
+        self._devices.set_attribute(self.device_id, self.attribute, self.value, expected_version=self._expected_version)
         self._expected_version = None  # redo, kullanıcının kendi işlemidir; tekrar denetlenmez
+        after = self._devices.writable_state(self.device_id)
+        self._before = {k: before[k] for k in after if after[k] != before[k]}
+        self._executed = True
         self.snapshot()
 
     def snapshot(self) -> None:
-        self._applied = self._devices.get(self.device_id).get(self.attribute)
+        current = self._devices.writable_state(self.device_id)
+        self._after = {k: current[k] for k in self._before}
 
     def check_undo(self) -> None:
-        if self._applied is _UNSET:
+        if not self._executed:
             return
-        current = self._devices.get(self.device_id).get(self.attribute)
-        if current != self._applied:
-            raise UndoConflictError(
-                f"{self.device_id}.{self.attribute} bu arada değişti ({self._applied!r} → {current!r}); "
-                "geri alma başkasının değişikliğini ezeceği için iptal edildi"
-            )
+        current = self._devices.writable_state(self.device_id)
+        for key, applied in self._after.items():
+            if current[key] != applied:
+                raise UndoConflictError(
+                    f"{self.device_id}.{key} bu arada değişti ({applied!r} → {current[key]!r}); "
+                    "geri alma başkasının değişikliğini ezeceği için iptal edildi"
+                )
 
     def undo(self) -> None:
-        if self._previous is _UNSET:
+        if not self._before:
             return
-        self._devices.set_attribute(self.device_id, self.attribute, self._previous)
+        target = self._devices.writable_state(self.device_id)  # dokunulmayanlar şimdiki halinde kalsın
+        target.update(self._before)
+        self._devices.restore_state(self.device_id, target)
 
     @property
     def description(self) -> str:

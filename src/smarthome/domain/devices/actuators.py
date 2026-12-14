@@ -31,6 +31,8 @@ class Light(SwitchableMixin, Device):
         if attribute == "color" and not _HEX_COLOR.match(value):
             raise InvalidValueError("Renk #RRGGBB formatında olmalı")
 
+    DEFAULT_ON_BRIGHTNESS = 100
+
     def _after_change_hook(self, attribute: str, old: Any, new: Any) -> None:
         # Parlaklık 0'a çekilirse ışık kapanır; >0 ise açılır (doğal davranış).
         if attribute == "brightness":
@@ -38,6 +40,10 @@ class Light(SwitchableMixin, Device):
                 self._write("power", False)
             elif new > 0 and not self._state["power"]:
                 self._write("power", True)
+        # v1.2 (Hypothesis'in bulduğu hata): %0 parlaklıktaki lamba açılınca "açık ama
+        # karanlık" kalıyordu. Değişmez: açık lamba ⇒ parlaklık > 0.
+        elif attribute == "power" and new and self._state["brightness"] == 0:
+            self._write("brightness", self.DEFAULT_ON_BRIGHTNESS)
 
     def power_consumption_watts(self) -> float:
         if not self.online:

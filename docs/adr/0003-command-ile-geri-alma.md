@@ -41,3 +41,21 @@ Otomasyon kurallarının `set` eylemleri undo yığınına **eklenmez**
   `UndoConflictError` (HTTP 409) fırlatılır ve yığın bozulmaz.
 * Makro komutlar, alt komutların yan etkilerini (ör. parlaklık > 0 → ışık
   açılır) dahil ederek son durumu kaydeder; kendi yan etkisi çakışma sayılmaz.
+
+## Güncelleme (v1.2) — Memento tabanlı geri alma (Hypothesis'in bulduğu hatalar)
+
+Özellik tabanlı testler ("tüm komutlar geri alınınca cihaz başlangıç
+durumuna döner") elle yazılmış testlerin kaçırdığı iki hatayı buldu:
+
+1. `[brightness=0]` → geri al → ışık **açık** kalıyordu: geri alma yalnızca
+   hedef özniteliği (parlaklık) geri yazıyor, cihaz kancası (parlaklık > 0 →
+   aç) ise yan etkiyi tekrar üretiyordu.
+2. `[power=False, brightness=0]` → iki kez geri al → **sahte çakışma**:
+   ilk geri almanın yan etkisi ikincinin çakışma denetimini tetikliyordu.
+
+Çözüm: Komut, çalışmadan önce ve sonra cihazın yazılabilir durumunun
+anlık görüntüsünü alır (**Memento**); değişen *tüm* öznitelikler saklanır.
+Geri alma, `DeviceService.restore_state` ile hedefe **sabit nokta**
+yöntemiyle ulaşır (kancaların yan etkileri bir sonraki geçişte düzeltilir)
+ve komutun dokunmadığı öznitelikleri geri alma anındaki değerinde tutar.
+Kancalar atlanmaz: satıcı adaptörleri her değişikliği görmeye devam eder.
