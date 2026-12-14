@@ -15,7 +15,6 @@ eylem tipi eklemek motoru değiştirmeyi gerektirmez (Open/Closed).
 
 from __future__ import annotations
 
-import functools
 import logging
 import uuid
 from collections.abc import Callable
@@ -101,6 +100,9 @@ class Rule:
         if not self.cooldown_seconds or self.last_fired_at is None:
             return False
         return now - self.last_fired_at < timedelta(seconds=self.cooldown_seconds)
+
+
+RULE_ACTION_TASK = "rule_action"
 
 
 def _describe(action: dict) -> str:
@@ -199,6 +201,8 @@ class RuleEngine:
         scheduler: Scheduler | None = None,
     ) -> None:
         self._scheduler = scheduler
+        if scheduler is not None:
+            scheduler.register_handler(RULE_ACTION_TASK, lambda p: self._executor.execute(p["action"], p["actor"]))
         self._rules = rules
         self._executor = executor
         self._bus = bus
@@ -246,10 +250,11 @@ class RuleEngine:
             delay = action.get("delay_seconds", 0)
             if delay and self._scheduler is not None:
                 # Aynı anahtar → kural yeniden tetiklenirse süre sıfırlanır
-                self._scheduler.schedule(
+                self._scheduler.schedule_task(
                     f"{actor}:{index}",
                     delay,
-                    functools.partial(self._executor.execute, action, actor),
+                    RULE_ACTION_TASK,
+                    {"action": action, "actor": actor},
                     description=f"{rule.name} → {_describe(action)}",
                 )
                 continue

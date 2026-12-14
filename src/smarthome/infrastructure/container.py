@@ -126,7 +126,7 @@ def build_container(
     devices = DeviceService(device_repo, room_repo, bus)
     rooms = RoomService(room_repo, device_repo)
     invoker = CommandInvoker()
-    scheduler = Scheduler(bus, clock=clock)
+    scheduler = Scheduler(bus, clock=clock, store=store)
     event_log = EventLog(bus, event_store)
     scenes = SceneService(store, devices, invoker, bus)
     meter = EnergyMeter(devices, store, clock=clock)
@@ -177,6 +177,7 @@ def build_container(
         scheduler=scheduler,
     )
     engine.start()
+    scheduler.restore()  # yeniden başlatmadan önce kurulmuş gecikmeli eylemler
 
     facade = SmartHomeFacade(
         settings.home_name,

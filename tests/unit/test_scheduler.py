@@ -112,3 +112,79 @@ class TestDelayedRuleActions:
                         "actions": [{"type": "notify", "message": "m", "delay_seconds": bad}],
                     }
                 )
+
+
+class TestPersistentTimers:
+    def test_tasks_are_persisted_and_restored(self):
+        from smarthome.infrastructure.persistence.memory import InMemoryKeyValueStore
+
+        clock, store, done = Clock(), InMemoryKeyValueStore(), []
+        s1 = Scheduler(EventBus(), clock, store=store)
+        s1.register_handler("say", lambda p: done.append(p["msg"]))
+        s1.schedule_task("t1", 60, "say", {"msg": "merhaba"}, "selam de")
+        s1.schedule("volatile", 60, lambda: done.append("uçucu"))  # fonksiyon: kalıcı değil
+        assert set(store.all("timers")) == {"t1"}
+        # "Yeniden başlatma": yeni zamanlayıcı aynı depodan yükler
+        s2 = Scheduler(EventBus(), clock, store=store)
+        s2.register_handler("say", lambda p: done.append(p["msg"]))
+        assert s2.restore() == 1 and s2.pending()[0]["persistent"] is True
+        clock.advance(60)
+        s2.tick()
+        assert done == ["merhaba"] and store.all("timers") == {}
+
+    def test_restart_resets_and_cancel_remove_record(self):
+        from smarthome.infrastructure.persistence.memory import InMemoryKeyValueStore
+
+        clock, store = Clock(), InMemoryKeyValueStore()
+        s = Scheduler(EventBus(), clock, store=store)
+        s.register_handler("noop", lambda p: None)
+        s.schedule_task("a", 10, "noop", {})
+        s.schedule_task("a", 50, "noop", {})  # süre sıfırlandı → kayıt güncellendi
+        assert store.get("timers", "a")["due_at"].endswith("23:00:50")
+        s.schedule("a", 5, lambda: None)  # aynı anahtar uçucu işe döndü → kayıt silinir
+        assert store.get("timers", "a") is None
+        s.schedule_task("rule:x:0", 5, "noop", {})
+        s.schedule_task("rule:x:1", 5, "noop", {})
+        assert s.cancel_prefix("rule:x:") == 2 and store.all("timers") == {}
+        with pytest.raises(InvalidValueError):
+            s.schedule_task("b", 5, "bilinmeyen", {})
+        with pytest.raises(InvalidValueError):
+            s.schedule_task("b", -5, "noop", {})
+
+    def test_too_late_tasks_are_dropped_and_unknown_kinds_skipped(self):
+        from smarthome.infrastructure.persistence.memory import InMemoryKeyValueStore
+
+        clock, store, done = Clock(), InMemoryKeyValueStore(), []
+        s = Scheduler(EventBus(), clock, store=store, max_lateness_seconds=3600)
+        s.register_handler("say", lambda p: done.append(p["m"]))
+        s.schedule_task("late", 10, "say", {"m": "geç"})
+        s.schedule_task("ok", 10, "say", {"m": "zamanında"})
+        store.put("timers", "eski", {"key": "eski", "due_at": clock().isoformat(), "kind": "kaldırılmış"})
+        s2 = Scheduler(EventBus(), clock, store=store, max_lateness_seconds=3600)
+        s2.register_handler("say", lambda p: done.append(p["m"]))
+        assert s2.restore() == 2 and store.get("timers", "eski") is None
+        s2.cancel("ok")
+        s2.schedule_task("ok", 3 * 3600, "say", {"m": "zamanında"})
+        clock.advance(2 * 3600)  # sunucu 2 saat kapalı kaldı
+        s2.tick()
+        assert done == [] and s2.dropped == 1  # 'late' 2 saat gecikti → atıldı
+        clock.advance(3600)
+        s2.tick()
+        assert done == ["zamanında"]
+
+
+def test_rule_timer_survives_restart_with_sqlite(tmp_path):
+    clock = Clock()
+    settings = SettingsData(simulation=False, db_path=str(tmp_path / "home.db"))
+    c1 = build_container(settings, clock=clock)
+    c1.devices.report("motion-giris", "motion", True)  # ışık açılır, 120 sn'lik kapatma zamanlayıcısı
+    assert c1.devices.get("light-giris").get("power") is True
+    c1.database.close()  # sunucu kapandı
+
+    clock.advance(30)
+    c2 = build_container(settings, clock=clock)  # yeniden başladı
+    timers = c2.facade.list_timers()
+    assert timers[0]["key"] == "rule:night-entry-light:2" and timers[0]["seconds_remaining"] == 90
+    clock.advance(90)
+    c2.tick()
+    assert c2.devices.get("light-giris").get("power") is False  # ışık açık kalmadı

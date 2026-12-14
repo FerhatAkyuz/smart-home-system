@@ -32,4 +32,21 @@
 
 * ✅ Saat enjekte edildiğinden testler zamanı anında ilerletir.
 * ✅ Simülatör yalnızca "fiziksel dünya"yı taklit eder (SRP).
-* ⚠️ Zamanlayıcılar bellekte tutulur; yeniden başlatmada bekleyen işler kaybolur.
+* ~~⚠️ Zamanlayıcılar bellekte tutulur; yeniden başlatmada bekleyen işler kaybolur.~~
+  → **v1.2'de çözüldü:**
+
+## Güncelleme (v1.2) — Kalıcı zamanlayıcılar
+
+Bir fonksiyon nesnesi diske yazılamaz; bu yüzden kalıcı işler **veri** olarak
+tanımlanır: `schedule_task(key, delay, kind, payload)`. `kind`, önceden
+`register_handler` ile kaydedilmiş bir işleyiciye eşlenir (Command deseninin
+serileştirilebilir biçimi). Kural motoru `rule_action` işleyicisini kaydeder.
+
+* Kurulan, yenilenen, iptal edilen ve çalışan işler `KeyValueStore`'a
+  (`timers` ad alanı) yansıtılır; SQLite ile kalıcıdır.
+* Açılışta `scheduler.restore()` işleri geri yükler; kapalıyken vadesi
+  geçenler ilk tick'te çalışır.
+* `max_lateness_seconds`'tan (6 saat) fazla gecikmiş işler **atılır**: dünkü
+  sabah rutininin bugün öğlen çalışması istenmez.
+* Bilinmeyen türdeki kayıtlar (ör. kaldırılmış bir özellik) atlanıp silinir.
+* Fonksiyonla kurulan uçucu işler (`schedule`) bilinçli olarak kalıcı değildir.
