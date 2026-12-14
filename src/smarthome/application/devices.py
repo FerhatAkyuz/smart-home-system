@@ -16,7 +16,7 @@ from typing import Any
 from smarthome.application.event_bus import EventBus
 from smarthome.application.ports import DeviceRepository, RoomRepository
 from smarthome.domain.devices.base import Device, Sensor
-from smarthome.domain.events import DeviceRegistered, DeviceRemoved
+from smarthome.domain.events import DeviceHeartbeat, DeviceRegistered, DeviceRemoved
 from smarthome.domain.exceptions import DeviceNotFoundError, InvalidValueError, RoomNotFoundError
 from smarthome.domain.home import Room
 
@@ -53,8 +53,18 @@ class DeviceService:
         device = self.get(device_id)
         if not isinstance(device, Sensor):
             raise InvalidValueError(f"{device_id} bir sensör değil")
+        if not device.online:  # çevrimdışı işaretli sensörden veri geldi → geri döndü
+            device.set_online(True)
         device.report(attribute, value)
         self._commit(device)
+
+    def heartbeat(self, device_id: str) -> None:
+        """Durum değiştirmeyen canlılık sinyali (sağlık izleyicisi için)."""
+        device = self.get(device_id)
+        if not device.online:
+            device.set_online(True)
+            self._commit(device)
+        self._bus.publish(DeviceHeartbeat(device_id=device_id))
 
     def apply_internal(self, device_id: str, method: str, *args: Any) -> None:
         """Salt-okunur ölçümleri günceller (ör. termostat ortam sıcaklığı)."""

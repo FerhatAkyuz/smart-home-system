@@ -26,6 +26,7 @@ from smarthome.domain.devices import (
     ContactSensor,
     DoorLock,
     MotionSensor,
+    Sensor,
     SmartPlug,
     TemperatureSensor,
     Thermostat,
@@ -60,7 +61,14 @@ class HomeSimulator:
     # ---------------------------------------------------------------- tick
     def tick(self) -> None:
         self.ticks += 1
-        for step in (self._climate, self._motion, self._contacts, self._plugs, self._batteries):
+        for step in (
+            self._climate,
+            self._motion,
+            self._contacts,
+            self._plugs,
+            self._batteries,
+            self._heartbeats,
+        ):
             try:
                 step()
             except SmartHomeError as exc:  # çevrimdışı cihaz vb. simülasyonu durdurmasın
@@ -108,6 +116,13 @@ class HomeSimulator:
             base = next((w for key, w in self.PLUG_PROFILES.items() if key in plug.id), 60.0)
             load = round(base * self._rng.uniform(0.85, 1.15), 1) if plug.get("power") else 0.0
             self._devices.apply_internal(plug.id, "update_load", load)
+
+    def _heartbeats(self) -> None:
+        """Gerçek Zigbee/Z-Wave sensörleri gibi periyodik "hayattayım" sinyali."""
+        if self.ticks % 15:
+            return
+        for sensor in self._online(Sensor):
+            self._devices.heartbeat(sensor.id)
 
     def _batteries(self) -> None:
         if self.ticks % 50:

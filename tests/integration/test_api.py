@@ -48,6 +48,8 @@ def test_device_endpoints(client):
     assert client.get("/api/devices/light-salon", headers=GUEST).json()["vendor"] == "lumi"
     assert client.get("/api/devices/nope", headers=GUEST).status_code == 404
     assert len(client.get("/api/devices/catalog", headers=GUEST).json()) == 12
+    health = client.get("/api/devices/health", headers=GUEST).json()
+    assert sum(health["summary"].values()) == 24 and health["sensor_timeout_seconds"] == 180
 
     r = client.post("/api/devices/light-banyo/control", json={"attribute": "brightness", "value": 40}, headers=GUEST)
     assert r.status_code == 200 and r.json()["state"]["power"] is True

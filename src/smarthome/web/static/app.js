@@ -130,6 +130,8 @@ async function refreshDashboard() {
     ["Günlük Tahmini", `₺${d.estimated_daily_cost.toLocaleString("tr-TR")}`, ""],
     ["Enerji Modu", d.energy_mode, ""],
     ["Aktif Kurallar", d.active_rules, `${d.scene_count} sahne`],
+    ["Cihaz Sağlığı", `${d.health.ok} iyi`,
+      `${d.health.warning} uyarı · ${d.health.offline} çevrimdışı`],
   ].map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${esc(v)}</b> <span class="muted">${esc(s)}</span></div>`).join("");
   const h = await api("/api/history?limit=1");
   $("#undo").disabled = !h.can_undo;

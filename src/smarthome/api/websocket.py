@@ -14,7 +14,7 @@ import logging
 
 from smarthome.application.event_bus import EventBus
 from smarthome.application.event_log import jsonable as _jsonable
-from smarthome.domain.events import ClockTicked, DomainEvent
+from smarthome.domain.events import DomainEvent
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ class WebSocketBroadcaster:
         self._clients.discard(queue)
 
     def _on_event(self, event: DomainEvent) -> None:
-        if not self._clients or isinstance(event, ClockTicked):
+        if not self._clients or event.NOISE:
             return
         message = json.dumps(_jsonable(event.to_dict()), ensure_ascii=False, default=str)
         try:

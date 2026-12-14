@@ -24,6 +24,11 @@ async def device_catalog(home: Home):
     return home.device_catalog()
 
 
+@router.get("/devices/health", summary="Cihaz sağlığı: son görülme, pil, durum")
+async def device_health(home: Home):
+    return home.device_health()
+
+
 @router.get("/devices/{device_id}")
 async def get_device(device_id: str, home: Home):
     return home.device_details(device_id)

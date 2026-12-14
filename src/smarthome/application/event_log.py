@@ -14,7 +14,7 @@ from typing import Any
 
 from smarthome.application.event_bus import EventBus
 from smarthome.application.ports import EventStore
-from smarthome.domain.events import ClockTicked, DomainEvent
+from smarthome.domain.events import DomainEvent
 
 
 class EventLog:
@@ -23,8 +23,8 @@ class EventLog:
         bus.subscribe("*", self._record)
 
     def _record(self, event: DomainEvent) -> None:
-        if isinstance(event, ClockTicked):
-            return  # gürültü
+        if event.NOISE:
+            return  # saat/nabız gibi yüksek frekanslı olaylar
         self._store.append(jsonable(event.to_dict()))
 
     def recent(

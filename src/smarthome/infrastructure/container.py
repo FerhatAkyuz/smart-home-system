@@ -23,6 +23,7 @@ from smarthome.application.energy.meter import EnergyMeter
 from smarthome.application.event_bus import EventBus
 from smarthome.application.event_log import EventLog
 from smarthome.application.facade import SmartHomeFacade
+from smarthome.application.health import DeviceHealthMonitor
 from smarthome.application.notifications import (
     InboxHandler,
     NotificationService,
@@ -75,6 +76,7 @@ class Container:
     facade: SmartHomeFacade
     simulator: HomeSimulator
     scheduler: Scheduler
+    health: DeviceHealthMonitor
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -83,6 +85,7 @@ class Container:
         self._beats = getattr(self, "_beats", 0) + 1
         self.scheduler.tick()
         self.security.tick()
+        self.health.tick()
         if self.energy.meter is not None:
             self.energy.meter.update()
         if self._beats % 5 == 1:  # grafik için 5 sn'de bir örnek
@@ -155,6 +158,7 @@ def build_container(
         energy_modes=lambda: [s["key"] for s in energy.strategies()],
     )
     rules = RuleService(store, validator)
+    health = DeviceHealthMonitor(devices, bus, clock=clock, sensor_timeout_seconds=settings.sensor_timeout_seconds)
     executor = ActionExecutor()
     executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
     executor.register("scene", lambda a, actor: scenes.activate(a["scene_id"], actor=actor))
@@ -189,6 +193,7 @@ def build_container(
         user_repo,
         event_log,
         scheduler,
+        health,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -213,6 +218,7 @@ def build_container(
         facade,
         simulator,
         scheduler,
+        health,
         channels,
         database,
     )

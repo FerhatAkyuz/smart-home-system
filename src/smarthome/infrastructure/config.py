@@ -16,6 +16,7 @@ Ayarlar ortam değişkenlerinden bir kez okunur ve süreç boyunca tek bir
 | SMARTHOME_SEED             | 1                 | Örnek ev verisi yüklensin mi          |
 | SMARTHOME_EXIT_DELAY       | 30                | Alarm çıkış gecikmesi (sn)            |
 | SMARTHOME_ENTRY_DELAY      | 20                | Alarm giriş gecikmesi (sn)            |
+| SMARTHOME_SENSOR_TIMEOUT   | 180               | Sessiz sensör çevrimdışı eşiği (sn)   |
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ class SettingsData:
     seed: bool = True
     exit_delay_seconds: int = 30
     entry_delay_seconds: int = 20
+    sensor_timeout_seconds: int = 180
 
     @classmethod
     def from_env(cls) -> SettingsData:
@@ -69,6 +71,7 @@ class SettingsData:
             seed=_bool(env.get("SMARTHOME_SEED", "1")),
             exit_delay_seconds=int(env.get("SMARTHOME_EXIT_DELAY", cls.exit_delay_seconds)),
             entry_delay_seconds=int(env.get("SMARTHOME_ENTRY_DELAY", cls.entry_delay_seconds)),
+            sensor_timeout_seconds=int(env.get("SMARTHOME_SENSOR_TIMEOUT", cls.sensor_timeout_seconds)),
         )
 
 

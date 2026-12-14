@@ -21,6 +21,7 @@ from smarthome.application.commands import CommandInvoker, LoggingCommand, SetAt
 from smarthome.application.devices import DeviceService, RoomService
 from smarthome.application.energy import EnergyManager
 from smarthome.application.event_log import EventLog
+from smarthome.application.health import DeviceHealthMonitor
 from smarthome.application.notifications import NotificationService
 from smarthome.application.ports import DeviceFactoryPort, UserRepository
 from smarthome.application.scenes import SceneService
@@ -49,7 +50,9 @@ class SmartHomeFacade:
         users: UserRepository,
         event_log: EventLog,
         scheduler: Scheduler,
+        health: DeviceHealthMonitor,
     ) -> None:
+        self._health = health
         self._scheduler = scheduler
         self.home_name = home_name
         self._devices = devices
@@ -81,6 +84,14 @@ class SmartHomeFacade:
 
     def device_details(self, device_id: str) -> dict:
         return self._devices.get(device_id).to_dict()
+
+    def device_health(self) -> dict:
+        """Son görülme, pil ve durum (ok / warning / offline)."""
+        return {
+            "summary": self._health.summary(),
+            "devices": self._health.report(),
+            "sensor_timeout_seconds": self._health.sensor_timeout_seconds,
+        }
 
     def device_catalog(self) -> list[dict]:
         return self._factory.catalog()
@@ -335,6 +346,7 @@ class SmartHomeFacade:
             "total_watts": report["total_watts"],
             "estimated_daily_cost": report["estimated_daily_cost"],
             "unread_notifications": self._notifications.unread_count(),
+            "health": self._health.summary(),
             "active_rules": sum(1 for r in self._rules.list() if r.enabled),
             "scene_count": len(self._scenes.list()),
         }

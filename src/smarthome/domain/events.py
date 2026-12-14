@@ -22,6 +22,8 @@ class DomainEvent:
     """Tüm olayların temel sınıfı. ``TOPIC`` abonelik anahtarıdır."""
 
     TOPIC: ClassVar[str] = "event"
+    #: Yüksek frekanslı "nabız" olayları geçmişe ve WebSocket'e yazılmaz.
+    NOISE: ClassVar[bool] = False
 
     event_id: str = field(default_factory=lambda: uuid.uuid4().hex, kw_only=True)
     occurred_at: datetime = field(default_factory=_now, kw_only=True)
@@ -123,6 +125,7 @@ class ClockTicked(DomainEvent):
     """Zamanlayıcı tarafından her dakika yayınlanır (zaman tetikli kurallar için)."""
 
     TOPIC: ClassVar[str] = "clock.ticked"
+    NOISE: ClassVar[bool] = True
 
     hhmm: str
     weekday: int
@@ -134,3 +137,25 @@ class EnergyModeChanged(DomainEvent):
 
     old_mode: str
     new_mode: str
+
+
+@dataclass(frozen=True)
+class DeviceHeartbeat(DomainEvent):
+    """Cihaz durum değiştirmeden "hayattayım" der (ağ geçidi / simülatör)."""
+
+    TOPIC: ClassVar[str] = "device.heartbeat"
+    NOISE: ClassVar[bool] = True
+
+    device_id: str
+
+
+@dataclass(frozen=True)
+class DeviceHealthWarning(DomainEvent):
+    """Sağlık izleyicisinin uyarısı: sessiz kalan cihaz, düşük pil..."""
+
+    TOPIC: ClassVar[str] = "device.health_warning"
+
+    device_id: str
+    kind: str  # "silent" | "battery_low" | "battery_critical"
+    message: str
+    severity: str = "warning"

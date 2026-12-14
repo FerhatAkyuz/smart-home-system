@@ -28,6 +28,7 @@ from smarthome.application.ports import NotificationChannel
 from smarthome.domain.events import (
     AlarmTriggered,
     DeviceConnectivityChanged,
+    DeviceHealthWarning,
     DomainEvent,
     SecurityModeChanged,
 )
@@ -172,6 +173,7 @@ class NotificationService:
         bus.subscribe(AlarmTriggered.TOPIC, self._on_alarm)
         bus.subscribe(DeviceConnectivityChanged.TOPIC, self._on_connectivity)
         bus.subscribe(SecurityModeChanged.TOPIC, self._on_security_mode)
+        bus.subscribe(DeviceHealthWarning.TOPIC, self._on_health)
 
     def notify(self, title: str, message: str, severity: Severity | str = Severity.INFO) -> Notification:
         n = Notification(title=title, message=message, severity=Severity.parse(severity))
@@ -208,6 +210,11 @@ class NotificationService:
             self.notify("Cihaz çevrimdışı", f"{event.device_id} bağlantısı koptu", Severity.WARNING)
         else:
             self.notify("Cihaz çevrimiçi", f"{event.device_id} yeniden bağlandı", Severity.INFO)
+
+    def _on_health(self, event: DomainEvent) -> None:
+        if not isinstance(event, DeviceHealthWarning):
+            return
+        self.notify("🩺 Cihaz sağlığı", event.message, Severity.parse(event.severity))
 
     def _on_security_mode(self, event: DomainEvent) -> None:
         if not isinstance(event, SecurityModeChanged):
