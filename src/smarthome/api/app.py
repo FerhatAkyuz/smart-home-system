@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from smarthome import __version__
 from smarthome.api.dependencies import authenticate, get_home
 from smarthome.api.errors import install_error_handlers
+from smarthome.api.idempotency import IdempotencyStore, make_idempotency_middleware
 from smarthome.api.observability import (
     MetricsRegistry,
     collect_gauges,
@@ -76,6 +77,12 @@ def create_app(container: Container | None = None, start_simulation: bool | None
     app.state.metrics = metrics
     subscribe_domain_metrics(metrics, container)
     install_error_handlers(app)
+
+    # Middleware sırası (içten dışa): idempotency → güvenlik başlıkları → metrik/istek kimliği.
+    # Tekrar oynatılan yanıtlar da güvenlik başlıklarını ve X-Request-ID'yi alır.
+    idempotency = IdempotencyStore()
+    app.state.idempotency = idempotency
+    app.middleware("http")(make_idempotency_middleware(idempotency))
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

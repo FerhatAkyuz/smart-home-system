@@ -111,6 +111,21 @@ biri tarafından değiştirildiyse istek **412 VERSION_CONFLICT** ile
 reddedilir (kayıp güncelleme / *lost update* önlenir). Başlık
 gönderilmezse eski davranış (son yazan kazanır) korunur.
 
+## Güvenli Yeniden Deneme — `Idempotency-Key` (v1.2)
+
+Yan etkili isteklere (POST/PUT/PATCH/DELETE) `Idempotency-Key: <benzersiz-anahtar>`
+eklenirse, aynı kullanıcının aynı anahtarla tekrar gönderdiği istek **10 dakika
+boyunca yeniden çalıştırılmaz**; ilk yanıt `Idempotent-Replayed: true` ile döner.
+Ağ kopmasından sonraki otomatik yeniden denemeler sahneyi iki kez uygulamaz,
+aç/kapat işlemini geri çevirmez.
+
+| Durum | Yanıt |
+|---|---|
+| Aynı anahtar, farklı gövde | 422 `IDEMPOTENCY_KEY_REUSED` |
+| İlk istek hâlâ işleniyor | 409 `REQUEST_IN_PROGRESS` |
+| Geçersiz anahtar biçimi | 422 `INVALID_IDEMPOTENCY_KEY` |
+| İlk yanıt 5xx | Saklanmaz; yeniden deneme gerçekten çalışır |
+
 ## Örnekler
 
 ```bash
