@@ -17,6 +17,9 @@ Ayarlar ortam değişkenlerinden bir kez okunur ve süreç boyunca tek bir
 | SMARTHOME_EXIT_DELAY       | 30                | Alarm çıkış gecikmesi (sn)            |
 | SMARTHOME_ENTRY_DELAY      | 20                | Alarm giriş gecikmesi (sn)            |
 | SMARTHOME_SENSOR_TIMEOUT   | 180               | Sessiz sensör çevrimdışı eşiği (sn)   |
+| SMARTHOME_LATITUDE         | 41.0082           | Enlem (gün doğumu/batımı için)        |
+| SMARTHOME_LONGITUDE        | 28.9784           | Boylam                                |
+| SMARTHOME_UTC_OFFSET       | (sistem)          | Saat dilimi farkı (ör. 3)             |
 """
 
 from __future__ import annotations
@@ -56,6 +59,9 @@ class SettingsData:
     exit_delay_seconds: int = 30
     entry_delay_seconds: int = 20
     sensor_timeout_seconds: int = 180
+    latitude: float = 41.0082  # İstanbul
+    longitude: float = 28.9784
+    utc_offset_hours: float | None = None  # None → sistemin yerel saat dilimi
 
     @classmethod
     def from_env(cls) -> SettingsData:
@@ -72,6 +78,9 @@ class SettingsData:
             exit_delay_seconds=int(env.get("SMARTHOME_EXIT_DELAY", cls.exit_delay_seconds)),
             entry_delay_seconds=int(env.get("SMARTHOME_ENTRY_DELAY", cls.entry_delay_seconds)),
             sensor_timeout_seconds=int(env.get("SMARTHOME_SENSOR_TIMEOUT", cls.sensor_timeout_seconds)),
+            latitude=float(env.get("SMARTHOME_LATITUDE", cls.latitude)),
+            longitude=float(env.get("SMARTHOME_LONGITUDE", cls.longitude)),
+            utc_offset_hours=float(env["SMARTHOME_UTC_OFFSET"]) if env.get("SMARTHOME_UTC_OFFSET") else None,
         )
 
 

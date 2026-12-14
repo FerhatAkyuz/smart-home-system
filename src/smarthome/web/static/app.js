@@ -130,6 +130,7 @@ async function refreshDashboard() {
     ["Günlük Tahmini", `₺${d.estimated_daily_cost.toLocaleString("tr-TR")}`, ""],
     ["Enerji Modu", d.energy_mode, ""],
     ["Aktif Kurallar", d.active_rules, `${d.scene_count} sahne`],
+    ["Güneş", `🌅 ${d.sun.sunrise ?? "–"} · 🌇 ${d.sun.sunset ?? "–"}`, d.sun.is_dark ? "hava karanlık" : "gündüz"],
     ["Cihaz Sağlığı", `${d.health.ok} iyi`,
       `${d.health.warning} uyarı · ${d.health.offline} çevrimdışı`],
   ].map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${esc(v)}</b> <span class="muted">${esc(s)}</span></div>`).join("");
@@ -329,6 +330,10 @@ async function renderRules() {
 const toggleRule = (r) => `<label class="switch"><input type="checkbox" data-rule-toggle="${esc(r.id)}" ${r.enabled ? "checked" : ""}><span></span></label>`;
 
 function describeTrigger(t) {
+  if (t.sun) {
+    const label = t.sun === "sunset" ? "Gün batımı" : "Gün doğumu";
+    return t.offset_minutes ? `${label} ${t.offset_minutes > 0 ? "+" : ""}${t.offset_minutes} dk` : label;
+  }
   if (t.time) return `Saat ${t.time}${t.weekdays ? " (" + t.weekdays.map((d) => "PtSaÇaPeCuCtPz".slice(d * 2, d * 2 + 2)).join(",") + ")" : ""}`;
   let s = t.event;
   if (t.device_id) s += ` · ${t.device_id}`;

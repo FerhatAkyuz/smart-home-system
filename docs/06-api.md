@@ -78,6 +78,7 @@ scrape_configs:
 | PATCH | `/api/rules/{id}/enabled` | Aç / kapat |
 | POST | `/api/rules/{id}/run` | Hemen çalıştır |
 | GET | `/api/timers` | Bekleyen gecikmeli eylemler |
+| GET | `/api/sun` | Bugünün gün doğumu/batımı, hava karanlık mı |
 | DELETE | `/api/timers/{key}` | Zamanlayıcıyı iptal et |
 | GET | `/api/rules/log` | Çalışma günlüğü |
 | GET | `/api/rules/analysis` | Kural bağımlılık grafiği ve döngü analizi |
@@ -132,8 +133,8 @@ curl -X POST localhost:8000/api/rules -H "$H" -H 'Content-Type: application/json
 
 | Bölüm | Biçim |
 |---|---|
-| **Tetikleyici** | `{"event": "<topic>", "device_id"?, "attribute"?, "value"?, "above"?, "below"?}` veya `{"time": "HH:MM", "weekdays"?: [0..6]}` |
-| **Koşul** | `{"all": [...]}`, `{"any": [...]}`, `{"not": {...}}`, `{"device": id, "attribute": a, "op": "==|!=|>|>=|<|<=", "value": v}`, `{"time_between": ["22:00", "06:00"]}`, `{"security_mode": "armed_away" \| [...]}` |
+| **Tetikleyici** | `{"event": "<topic>", "device_id"?, "attribute"?, "value"?, "above"?, "below"?}`, `{"time": "HH:MM", "weekdays"?: [0..6]}` veya `{"sun": "sunrise" \| "sunset", "offset_minutes"?: -720..720, "weekdays"?}` (konuma göre hesaplanır) |
+| **Koşul** | `{"all": [...]}`, `{"any": [...]}`, `{"not": {...}}`, `{"device": id, "attribute": a, "op": "==|!=|>|>=|<|<=", "value": v}`, `{"time_between": ["22:00", "06:00"]}`, `{"security_mode": "armed_away" \| [...]}`, `{"sun": "dark" \| "light"}` |
 | **Eylem** | `{"type": "set", device_id, attribute, value}`, `{"type": "scene", scene_id}`, `{"type": "energy_mode", mode}`, `{"type": "notify", message, title?, severity?}` — her eyleme isteğe bağlı `"delay_seconds": N` (0–86400) eklenebilir; kural tekrar tetiklenirse süre sıfırlanır |
 
 **Kaydetme anında doğrulama:** Kuraldaki cihaz/öznitelik/sahne/enerji modu

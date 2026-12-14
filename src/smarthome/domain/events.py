@@ -129,6 +129,10 @@ class ClockTicked(DomainEvent):
 
     hhmm: str
     weekday: int
+    date: str = ""
+    #: Gün doğumu/batımına göre dakika (negatif = önce); konum yoksa None
+    minutes_from_sunrise: int | None = None
+    minutes_from_sunset: int | None = None
 
 
 @dataclass(frozen=True)

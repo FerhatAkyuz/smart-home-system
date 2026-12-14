@@ -90,6 +90,11 @@ async def run_rule(rule_id: str, home: Home):
     return home.run_rule(rule_id)
 
 
+@router.get("/sun", summary="Gün doğumu/batımı (konuma göre)")
+async def sun_status(home: Home):
+    return home.sun_status()
+
+
 @router.get("/timers", summary="Bekleyen gecikmeli eylemler")
 async def list_timers(home: Home):
     return home.list_timers()

@@ -77,3 +77,29 @@ class TimeTrigger(Trigger):
         if self.weekdays is not None:
             data["weekdays"] = list(self.weekdays)
         return data
+
+
+@dataclass
+class SunTrigger(Trigger):
+    """Gün doğumu/batımında (± ``offset_minutes``) tetiklenir.
+
+    Konum hesabı Scheduler'daki SunService'te yapılır; tetikleyici yalnızca
+    ``ClockTicked`` olayındaki hazır dakika farkını karşılaştırır (saf).
+    """
+
+    sun: str  # "sunrise" | "sunset"
+    offset_minutes: int = 0
+    weekdays: tuple[int, ...] | None = None
+
+    def matches(self, event: DomainEvent) -> bool:
+        if not isinstance(event, ClockTicked):
+            return False
+        if getattr(event, f"minutes_from_{self.sun}") != self.offset_minutes:
+            return False
+        return self.weekdays is None or event.weekday in self.weekdays
+
+    def to_dict(self) -> dict:
+        data: dict = {"sun": self.sun, "offset_minutes": self.offset_minutes}
+        if self.weekdays is not None:
+            data["weekdays"] = list(self.weekdays)
+        return data

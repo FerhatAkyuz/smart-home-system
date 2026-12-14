@@ -54,9 +54,9 @@ RULES: list[dict[str, Any]] = [
     {
         "id": "night-entry-light",
         "name": "Gece giriş ışığı",
-        "description": "Gece girişte hareket olunca ışığı kısık aç; 2 dk hareket olmazsa kapat.",
+        "description": "Hava karanlıkken girişte hareket olunca ışığı kısık aç; 2 dk hareket olmazsa kapat.",
         "trigger": {"event": "sensor.reported", "device_id": "motion-giris", "attribute": "motion", "value": True},
-        "condition": {"all": [{"time_between": ["22:00", "06:00"]}, {"not": {"security_mode": "armed_away"}}]},
+        "condition": {"all": [{"sun": "dark"}, {"not": {"security_mode": "armed_away"}}]},
         "actions": [
             {"type": "set", "device_id": "light-giris", "attribute": "brightness", "value": 25},
             {"type": "set", "device_id": "light-giris", "attribute": "power", "value": True},
@@ -87,6 +87,22 @@ RULES: list[dict[str, Any]] = [
             {"type": "set", "device_id": "lock-front", "attribute": "locked", "value": False},
             {"type": "notify", "title": "🔥 Yangın", "message": "Tahliye için ön kapı açıldı", "severity": "critical"},
         ],
+    },
+    {
+        "id": "sunset-routine",
+        "name": "Gün batımı rutini",
+        "description": "Gün batımında salon panjurunu kapat, bahçe aydınlatmasını aç (tarihe göre otomatik kayar).",
+        "trigger": {"sun": "sunset", "offset_minutes": 0},
+        "actions": [
+            {"type": "set", "device_id": "blinds-salon", "attribute": "position", "value": 0},
+            {"type": "set", "device_id": "light-bahce", "attribute": "power", "value": True},
+        ],
+    },
+    {
+        "id": "sunrise-garden-off",
+        "name": "Gün doğumunda bahçe ışığını kapat",
+        "trigger": {"sun": "sunrise", "offset_minutes": 15},
+        "actions": [{"type": "set", "device_id": "light-bahce", "attribute": "power", "value": False}],
     },
     {
         "id": "weekday-morning",

@@ -147,7 +147,7 @@ def test_scenes_endpoints(client):
 
 def test_rules_endpoints(client):
     rules = client.get("/api/rules", headers=GUEST).json()
-    assert len(rules) == 6
+    assert len(rules) == 8
     rule = {
         "name": "Mutfak sabah",
         "trigger": {"time": "06:30"},
@@ -166,6 +166,8 @@ def test_rules_endpoints(client):
     client.post(
         "/api/simulate/sensor", json={"device_id": "motion-giris", "attribute": "motion", "value": True}, headers=ADMIN
     )
+    sun = client.get("/api/sun", headers=GUEST).json()
+    assert {"sunrise", "sunset", "is_dark"} <= set(sun)
     timers = client.get("/api/timers", headers=GUEST).json()
     assert timers[0]["key"] == "rule:night-entry-light:2"
     assert client.delete("/api/timers/rule:night-entry-light:2", headers=GUEST).status_code == 403

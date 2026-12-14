@@ -11,9 +11,10 @@ from smarthome.application.automation.specifications import (
     OrCondition,
     RuleContext,
     SecurityModeCondition,
+    SunCondition,
     TimeWindowCondition,
 )
-from smarthome.application.automation.triggers import EventTrigger, TimeTrigger, Trigger
+from smarthome.application.automation.triggers import EventTrigger, SunTrigger, TimeTrigger, Trigger
 from smarthome.application.automation.validation import RuleValidator
 
 __all__ = [
@@ -32,6 +33,8 @@ __all__ = [
     "RuleService",
     "RuleValidator",
     "SecurityModeCondition",
+    "SunCondition",
+    "SunTrigger",
     "TimeTrigger",
     "TimeWindowCondition",
     "Trigger",

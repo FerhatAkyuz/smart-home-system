@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService, RuleValidator
 from smarthome.application.commands import CommandInvoker
@@ -40,6 +40,7 @@ from smarthome.application.ports import (
 from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
+from smarthome.application.sun import SunService
 from smarthome.domain.security import SecuritySystem
 from smarthome.infrastructure.channels import email_channel, push_channel, sms_channel
 from smarthome.infrastructure.config import SettingsData
@@ -126,7 +127,13 @@ def build_container(
     devices = DeviceService(device_repo, room_repo, bus)
     rooms = RoomService(room_repo, device_repo)
     invoker = CommandInvoker()
-    scheduler = Scheduler(bus, clock=clock, store=store)
+    sun = SunService(
+        settings.latitude,
+        settings.longitude,
+        timedelta(hours=settings.utc_offset_hours) if settings.utc_offset_hours is not None else None,
+        clock=clock,
+    )
+    scheduler = Scheduler(bus, clock=clock, store=store, sun=sun)
     event_log = EventLog(bus, event_store)
     scenes = SceneService(store, devices, invoker, bus)
     meter = EnergyMeter(devices, store, clock=clock)
@@ -175,6 +182,7 @@ def build_container(
         security_mode=lambda: security.system.mode.value,
         clock=clock,
         scheduler=scheduler,
+        context_extras=lambda: {"is_dark": sun.is_dark()},
     )
     engine.start()
     scheduler.restore()  # yeniden başlatmadan önce kurulmuş gecikmeli eylemler
@@ -195,6 +203,7 @@ def build_container(
         event_log,
         scheduler,
         health,
+        sun,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 

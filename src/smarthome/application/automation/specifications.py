@@ -126,6 +126,22 @@ class SecurityModeCondition(Condition):
 
 
 @dataclass
+class SunCondition(Condition):
+    """``{"sun": "dark"}`` veya ``{"sun": "light"}`` — konuma göre hava karanlık mı?"""
+
+    state: str  # "dark" | "light"
+
+    def is_satisfied_by(self, ctx: RuleContext) -> bool:
+        is_dark = ctx.extras.get("is_dark")
+        if is_dark is None:
+            return False  # güneş bilgisi yoksa koşul sağlanmaz
+        return bool(is_dark) == (self.state == "dark")
+
+    def to_dict(self) -> dict:
+        return {"sun": self.state}
+
+
+@dataclass
 class AndCondition(Condition):
     parts: list[Condition]
 

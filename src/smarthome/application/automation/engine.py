@@ -199,7 +199,9 @@ class RuleEngine:
         security_mode: Callable[[], str],
         clock: Clock = datetime.now,
         scheduler: Scheduler | None = None,
+        context_extras: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
+        self._context_extras = context_extras
         self._scheduler = scheduler
         if scheduler is not None:
             scheduler.register_handler(RULE_ACTION_TASK, lambda p: self._executor.execute(p["action"], p["actor"]))
@@ -229,7 +231,11 @@ class RuleEngine:
             if not rule.enabled or not rule.trigger.matches(event) or rule.in_cooldown(now):
                 continue
             ctx = RuleContext(
-                event=event, device_state=self._device_state, security_mode=self._security_mode(), now=now
+                event=event,
+                device_state=self._device_state,
+                security_mode=self._security_mode(),
+                now=now,
+                extras=self._context_extras() if self._context_extras else {},
             )
             if not rule.condition.is_satisfied_by(ctx):
                 continue

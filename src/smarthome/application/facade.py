@@ -27,6 +27,7 @@ from smarthome.application.ports import DeviceFactoryPort, UserRepository
 from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
+from smarthome.application.sun import SunService
 from smarthome.domain.devices.base import Device
 from smarthome.domain.exceptions import AuthenticationError, InvalidValueError
 from smarthome.domain.home import build_home_tree
@@ -51,7 +52,9 @@ class SmartHomeFacade:
         event_log: EventLog,
         scheduler: Scheduler,
         health: DeviceHealthMonitor,
+        sun: SunService,
     ) -> None:
+        self._sun = sun
         self._health = health
         self._scheduler = scheduler
         self.home_name = home_name
@@ -241,6 +244,10 @@ class SmartHomeFacade:
         self._rules.delete(rule_id)
         self._scheduler.cancel_prefix(f"rule:{rule_id}:")
 
+    def sun_status(self) -> dict:
+        """Bugünün gün doğumu/batımı ve hava karanlık mı."""
+        return self._sun.status()
+
     def list_timers(self) -> list[dict]:
         return self._scheduler.pending()
 
@@ -347,6 +354,7 @@ class SmartHomeFacade:
             "estimated_daily_cost": report["estimated_daily_cost"],
             "unread_notifications": self._notifications.unread_count(),
             "health": self._health.summary(),
+            "sun": self._sun.status(),
             "active_rules": sum(1 for r in self._rules.list() if r.enabled),
             "scene_count": len(self._scenes.list()),
         }

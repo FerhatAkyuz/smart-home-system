@@ -34,6 +34,7 @@ from typing import Any
 
 from smarthome.application.event_bus import EventBus
 from smarthome.application.ports import KeyValueStore
+from smarthome.application.sun import SunService
 from smarthome.domain.events import ClockTicked
 from smarthome.domain.exceptions import InvalidValueError
 
@@ -74,7 +75,9 @@ class Scheduler:
         clock: Callable[[], datetime] = datetime.now,
         store: KeyValueStore | None = None,
         max_lateness_seconds: float = 6 * 3600,
+        sun: SunService | None = None,
     ) -> None:
+        self._sun = sun
         self._bus = bus
         self._clock = clock
         self._store = store
@@ -207,4 +210,13 @@ class Scheduler:
         hhmm = now.strftime("%H:%M")
         if hhmm != self._last_minute:
             self._last_minute = hhmm
-            self._bus.publish(ClockTicked(hhmm=hhmm, weekday=now.weekday()))
+            offsets = self._sun.minutes_from(now) if self._sun else {"sunrise": None, "sunset": None}
+            self._bus.publish(
+                ClockTicked(
+                    hhmm=hhmm,
+                    weekday=now.weekday(),
+                    date=now.date().isoformat(),
+                    minutes_from_sunrise=offsets["sunrise"],
+                    minutes_from_sunset=offsets["sunset"],
+                )
+            )

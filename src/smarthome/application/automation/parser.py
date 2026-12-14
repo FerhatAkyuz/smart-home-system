@@ -28,9 +28,10 @@ from smarthome.application.automation.specifications import (
     NotCondition,
     OrCondition,
     SecurityModeCondition,
+    SunCondition,
     TimeWindowCondition,
 )
-from smarthome.application.automation.triggers import EventTrigger, TimeTrigger, Trigger
+from smarthome.application.automation.triggers import EventTrigger, SunTrigger, TimeTrigger, Trigger
 from smarthome.domain.exceptions import InvalidValueError
 
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -55,13 +56,26 @@ def parse_trigger(data: Any) -> Trigger:
         if weekdays is not None and (not isinstance(weekdays, list) or any(d not in range(7) for d in weekdays)):
             raise RuleParseError("weekdays 0-6 arası sayılardan oluşan liste olmalı")
         return TimeTrigger(at=_hhmm(data["time"]), weekdays=tuple(weekdays) if weekdays is not None else None)
+    if "sun" in data:
+        unknown = set(data) - {"sun", "offset_minutes", "weekdays"}
+        if unknown:
+            raise RuleParseError(f"Bilinmeyen trigger alanları: {', '.join(sorted(unknown))}")
+        if data["sun"] not in ("sunrise", "sunset"):
+            raise RuleParseError("sun 'sunrise' veya 'sunset' olmalı")
+        offset = data.get("offset_minutes", 0)
+        if isinstance(offset, bool) or not isinstance(offset, int) or not -720 <= offset <= 720:
+            raise RuleParseError("offset_minutes -720..720 arası tam sayı olmalı")
+        weekdays = data.get("weekdays")
+        if weekdays is not None and (not isinstance(weekdays, list) or any(d not in range(7) for d in weekdays)):
+            raise RuleParseError("weekdays 0-6 arası sayılardan oluşan liste olmalı")
+        return SunTrigger(data["sun"], offset, tuple(weekdays) if weekdays is not None else None)
     if "event" in data:
         allowed = {"event", "device_id", "attribute", "value", "above", "below"}
         unknown = set(data) - allowed
         if unknown:
             raise RuleParseError(f"Bilinmeyen trigger alanları: {', '.join(sorted(unknown))}")
         return EventTrigger(**data)
-    raise RuleParseError("trigger 'event' veya 'time' alanı içermeli")
+    raise RuleParseError("trigger 'event', 'time' veya 'sun' alanı içermeli")
 
 
 def parse_condition(data: dict | None) -> Condition:
@@ -80,6 +94,10 @@ def parse_condition(data: dict | None) -> Condition:
         if not isinstance(window, list) or len(window) != 2:
             raise RuleParseError("time_between iki elemanlı liste olmalı")
         return TimeWindowCondition(_hhmm(window[0]), _hhmm(window[1]))
+    if "sun" in data:
+        if data["sun"] not in ("dark", "light"):
+            raise RuleParseError("Güneş koşulu 'dark' veya 'light' olmalı")
+        return SunCondition(data["sun"])
     if "security_mode" in data:
         modes = data["security_mode"]
         modes = modes if isinstance(modes, list) else [modes]
