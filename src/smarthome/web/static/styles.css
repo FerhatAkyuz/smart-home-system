@@ -195,3 +195,6 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
   .grid-2 { grid-template-columns: 1fr; }
   main { padding: 16px; }
 }
+
+.button-like { display: inline-block; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer; }
+.button-like:hover { background: var(--panel-2); }

@@ -101,6 +101,12 @@ class CommandInvoker:
             self._undo[actor].append((command, record))
             return self._log(f"YİNELE: {command.description}", actor)
 
+    def clear(self) -> None:
+        """Tüm kullanıcıların geri alma geçmişini temizler (ör. yedekten dönüşte)."""
+        with self._lock:
+            self._undo.clear()
+            self._redo.clear()
+
     def discard(self, actor: str) -> int:
         """Bir kullanıcının geri alma geçmişini temizler (ör. çakışmadan sonra)."""
         with self._lock:

@@ -17,6 +17,7 @@ from typing import Any
 
 from smarthome.application.access import requires
 from smarthome.application.automation import RuleEngine, RuleService
+from smarthome.application.backup import BackupService
 from smarthome.application.commands import CommandInvoker, LoggingCommand, SetAttributeCommand
 from smarthome.application.devices import DeviceService, RoomService
 from smarthome.application.energy import EnergyManager
@@ -53,7 +54,9 @@ class SmartHomeFacade:
         scheduler: Scheduler,
         health: DeviceHealthMonitor,
         sun: SunService,
+        backup: BackupService,
     ) -> None:
+        self._backup = backup
         self._sun = sun
         self._health = health
         self._scheduler = scheduler
@@ -340,6 +343,17 @@ class SmartHomeFacade:
     def delete_user(self, user_id: str) -> None:
         if not self._users.delete(user_id):
             raise InvalidValueError(f"Kullanıcı bulunamadı: {user_id}")
+
+    # ============================================================== yedekleme
+    @requires(Permission.MANAGE_USERS)
+    def export_backup(self) -> dict:
+        """Odalar, cihazlar, sahneler, kurallar (kullanıcılar ve anahtarlar hariç)."""
+        return self._backup.export()
+
+    @requires(Permission.MANAGE_USERS)
+    def restore_backup(self, data: dict, dry_run: bool = False) -> dict:
+        """Önce tamamını doğrular; hata varsa hiçbir şey değişmez."""
+        return self._backup.restore(data, dry_run=dry_run)
 
     # ================================================================== özet
     def dashboard(self) -> dict:

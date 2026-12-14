@@ -615,6 +615,31 @@ $("#capture-btn").onclick = async () => {
   const r = await attempt(() => api("/api/scenes/capture", { method: "POST", body: { name, device_ids } }), "Sahne kaydedildi 📸");
   if (r) { $("#capture-name").value = ""; renderScenes(); }
 };
+$("#backup-download").onclick = async () => {
+  const data = await attempt(() => api("/api/backup"));
+  if (!data) return;
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `smarthome-yedek-${data.created_at.slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $("#backup-result").textContent = `${data.rooms.length} oda, ${data.devices.length} cihaz, ${data.scenes.length} sahne, ${data.rules.length} kural indirildi.`;
+};
+$("#backup-file").onchange = async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return toast("Dosya geçerli JSON değil", "error"); }
+  // Önce yalnızca doğrula (dry_run), sonra onay iste
+  const check = await attempt(() => api("/api/backup/restore?dry_run=true", { method: "POST", body: data }));
+  if (!check) return;
+  const ok = confirm(`${check.rooms} oda, ${check.devices} cihaz, ${check.scenes} sahne ve ${check.rules} kural yüklenecek.\nMevcut yapılandırma tamamen değiştirilecek. Devam edilsin mi?`);
+  if (!ok) return;
+  const done = await attempt(() => api("/api/backup/restore", { method: "POST", body: data }), "Yedek geri yüklendi");
+  if (done) { $("#backup-result").textContent = "Geri yükleme tamamlandı."; await loadAll(); }
+};
 $("#create-user").onclick = async () => {
   const u = await attempt(() => api("/api/users", { method: "POST", body: { name: $("#new-user-name").value, role: $("#new-user-role").value } }));
   if (u) { $("#new-user-token").innerHTML = `Erişim anahtarı: <code>${esc(u.token)}</code>`; $("#new-user-name").value = ""; renderUsers(); }

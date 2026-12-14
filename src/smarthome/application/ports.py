@@ -109,6 +109,14 @@ class DeviceFactoryPort(ABC):
     ) -> Device: ...
 
     @abstractmethod
+    def to_record(self, device: Device) -> dict:
+        """Cihazı kalıcılık/yedek için sözlüğe çevirir."""
+
+    @abstractmethod
+    def from_record(self, record: dict) -> Device:
+        """``to_record`` çıktısından doğru alt sınıfı geri kurar."""
+
+    @abstractmethod
     def catalog(self) -> list[dict]:
         """Desteklenen tip/satıcı kombinasyonları."""
 

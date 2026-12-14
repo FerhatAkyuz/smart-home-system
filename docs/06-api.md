@@ -97,6 +97,8 @@ scrape_configs:
 | POST | `/api/history/undo`, `/api/history/redo` |
 | GET / POST | `/api/users` |
 | DELETE | `/api/users/{id}` |
+| GET | `/api/backup` — yapılandırma yedeği (JSON, yönetici) |
+| POST | `/api/backup/restore?dry_run=` — doğrula ve geri yükle (ya hep ya hiç, yönetici) |
 | GET | `/api/health`, `/api/me`, `/api/dashboard` |
 | GET | `/api/metrics` — Prometheus metin formatı (HTTP RED metrikleri, domain sayaçları, cihaz/enerji/alarm göstergeleri) |
 | WS | `/ws?token=...` — canlı domain olayları |

@@ -83,8 +83,7 @@ class DeviceFactory(DeviceFactoryPort):
         ]
 
     # ------------------------------------------------------- kalıcılık eşleme
-    @staticmethod
-    def to_record(device: Device) -> dict:
+    def to_record(self, device: Device) -> dict:
         return {
             "id": device.id,
             "type": device.type.value,

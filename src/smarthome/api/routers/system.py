@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Body, Depends, Response
+from fastapi.responses import JSONResponse
 
 from smarthome import __version__
 from smarthome.api import schemas as s
@@ -147,3 +148,16 @@ async def create_user(body: s.CreateUserRequest, home: Home):
 async def delete_user(user_id: str, home: Home):
     home.delete_user(user_id)
     return Response(status_code=204)
+
+
+# ---------------------------------------------------------------- yedekleme
+@router.get("/backup", tags=["Yedekleme"], summary="Ev yapılandırmasını JSON olarak indir (yönetici)")
+async def download_backup(home: Home):
+    data = home.export_backup()
+    stamp = data["created_at"][:10].replace("-", "")
+    return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="smarthome-yedek-{stamp}.json"'})
+
+
+@router.post("/backup/restore", tags=["Yedekleme"], summary="Yedekten geri yükle (ya hep ya hiç)")
+async def restore_backup(home: Home, body: dict[str, Any] = Body(...), dry_run: bool = False):
+    return home.restore_backup(body, dry_run=dry_run)

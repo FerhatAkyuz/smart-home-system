@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService, RuleValidator
+from smarthome.application.backup import BackupService
 from smarthome.application.commands import CommandInvoker
 from smarthome.application.devices import DeviceService, RoomService
 from smarthome.application.energy import EnergyManager
@@ -78,6 +79,7 @@ class Container:
     simulator: HomeSimulator
     scheduler: Scheduler
     health: DeviceHealthMonitor
+    backup: BackupService
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -187,6 +189,19 @@ def build_container(
     engine.start()
     scheduler.restore()  # yeniden başlatmadan önce kurulmuş gecikmeli eylemler
 
+    backup = BackupService(
+        settings.home_name,
+        device_repo,
+        room_repo,
+        factory,
+        scenes,
+        rules,
+        invoker,
+        scheduler,
+        bus,
+        energy_modes=lambda: [m["key"] for m in energy.strategies()],
+        clock=clock,
+    )
     facade = SmartHomeFacade(
         settings.home_name,
         devices,
@@ -204,6 +219,7 @@ def build_container(
         scheduler,
         health,
         sun,
+        backup,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -229,6 +245,7 @@ def build_container(
         simulator,
         scheduler,
         health,
+        backup,
         channels,
         database,
     )

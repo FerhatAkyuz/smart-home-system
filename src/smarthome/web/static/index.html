@@ -232,6 +232,16 @@
             <p id="new-user-token" class="muted"></p>
           </div>
         </div>
+        <div class="card">
+          <h3>Yedekleme ve Geri Yükleme</h3>
+          <p class="muted">Odalar, cihazlar, sahneler ve kurallar tek bir JSON dosyasına yazılır. Kullanıcılar ve erişim anahtarları dahil edilmez.</p>
+          <div class="row wrap">
+            <button id="backup-download">⬇️ Yedeği indir</button>
+            <label class="ghost button-like" for="backup-file">⬆️ Yedekten geri yükle</label>
+            <input id="backup-file" type="file" accept="application/json,.json" class="hidden" />
+          </div>
+          <p id="backup-result" class="muted"></p>
+        </div>
       </section>
     </main>
   </div>

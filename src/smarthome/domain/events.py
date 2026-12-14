@@ -163,3 +163,13 @@ class DeviceHealthWarning(DomainEvent):
     kind: str  # "silent" | "battery_low" | "battery_critical"
     message: str
     severity: str = "warning"
+
+
+@dataclass(frozen=True)
+class BackupRestored(DomainEvent):
+    TOPIC: ClassVar[str] = "system.backup_restored"
+
+    rooms: int
+    devices: int
+    scenes: int
+    rules: int
