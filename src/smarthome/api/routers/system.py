@@ -144,6 +144,21 @@ async def create_user(body: s.CreateUserRequest, home: Home):
     return home.create_user(body.name, body.role)
 
 
+@router.post("/me/token", tags=["Kullanıcılar"], summary="Kendi erişim anahtarını yenile (eskisi geçersizleşir)")
+async def rotate_my_token(home: Home):
+    return home.rotate_own_token(home.user.id)
+
+
+@router.post("/users/{user_id}/token", tags=["Kullanıcılar"], summary="Kullanıcıya yeni anahtar ver (yönetici)")
+async def reset_user_token(user_id: str, home: Home):
+    return home.reset_user_token(user_id)
+
+
+@router.post("/users/{user_id}/revoke", tags=["Kullanıcılar"], summary="Hesabı anında iptal et (yönetici)")
+async def revoke_user(user_id: str, home: Home):
+    return home.revoke_user(user_id)
+
+
 @router.delete("/users/{user_id}", tags=["Kullanıcılar"], status_code=204)
 async def delete_user(user_id: str, home: Home):
     home.delete_user(user_id)

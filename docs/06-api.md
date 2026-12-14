@@ -97,6 +97,9 @@ scrape_configs:
 | POST | `/api/history/undo`, `/api/history/redo` |
 | GET / POST | `/api/users` |
 | DELETE | `/api/users/{id}` |
+| POST | `/api/me/token` — kendi anahtarını yenile (eskisi anında geçersiz) |
+| POST | `/api/users/{id}/token` — kullanıcıya yeni anahtar ver (yönetici) |
+| POST | `/api/users/{id}/revoke` — hesabı anında iptal et (yönetici) |
 | GET | `/api/backup` — yapılandırma yedeği (JSON, yönetici) |
 | POST | `/api/backup/restore?dry_run=` — doğrula ve geri yükle (ya hep ya hiç, yönetici) |
 | GET | `/api/health`, `/api/me`, `/api/dashboard` |

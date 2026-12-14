@@ -12,7 +12,8 @@ okunur; facade'ın kendisi yetki denetimi yapmaz (SRP).
 from __future__ import annotations
 
 import secrets
-from datetime import datetime
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 from smarthome.application.access import requires
@@ -55,7 +56,11 @@ class SmartHomeFacade:
         health: DeviceHealthMonitor,
         sun: SunService,
         backup: BackupService,
+        clock: Callable[[], datetime] = datetime.now,
+        token_ttl_days: int = 90,
     ) -> None:
+        self._clock = clock
+        self.token_ttl_days = token_ttl_days
         self._backup = backup
         self._sun = sun
         self._health = health
@@ -79,7 +84,42 @@ class SmartHomeFacade:
         user = self._users.by_token(token) if token else None
         if user is None:
             raise AuthenticationError("Geçersiz veya eksik erişim anahtarı")
+        user.check_active(self._clock())  # süresi dolmuş / iptal edilmiş anahtar
         return user
+
+    def _new_expiry(self) -> datetime | None:
+        return self._clock() + timedelta(days=self.token_ttl_days) if self.token_ttl_days > 0 else None
+
+    def _user(self, user_id: str) -> User:
+        user = self._users.get(user_id)
+        if user is None:
+            raise InvalidValueError(f"Kullanıcı bulunamadı: {user_id}")
+        return user
+
+    def rotate_own_token(self, user_id: str) -> dict:
+        """Kullanıcı kendi anahtarını yeniler: eskisi anında geçersizleşir, süre baştan başlar."""
+        user = self._user(user_id)
+        token = user.issue_token(self._new_expiry())
+        self._users.save(user)
+        return {**user.to_dict(), "token": token}
+
+    @requires(Permission.MANAGE_USERS)
+    def reset_user_token(self, user_id: str) -> dict:
+        """Yönetici bir kullanıcıya yeni anahtar verir (kayıp/sızmış anahtar, iptal edilmiş hesap)."""
+        user = self._user(user_id)
+        token = user.issue_token(self._new_expiry())
+        self._users.save(user)
+        return {**user.to_dict(), "token": token}
+
+    @requires(Permission.MANAGE_USERS)
+    def revoke_user(self, user_id: str, actor: str = "system") -> dict:
+        """Hesabı anında devre dışı bırakır (ör. kaybolan telefon)."""
+        user = self._user(user_id)
+        if user.name == actor:
+            raise InvalidValueError("Kendi hesabınızı iptal edemezsiniz")
+        user.revoke()
+        self._users.save(user)
+        return user.to_dict()
 
     # ================================================================ cihazlar
     def get_device(self, device_id: str) -> Device:
@@ -335,7 +375,7 @@ class SmartHomeFacade:
             raise InvalidValueError(f"Geçersiz rol: {role}") from None
         if not name.strip():
             raise InvalidValueError("Kullanıcı adı boş olamaz")
-        user, token = User.create(secrets.token_hex(4), name.strip(), role_enum)
+        user, token = User.create(secrets.token_hex(4), name.strip(), role_enum, expires_at=self._new_expiry())
         self._users.save(user)
         return {**user.to_dict(), "token": token}  # düz metin anahtar YALNIZCA bir kez gösterilir
 

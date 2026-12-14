@@ -220,6 +220,8 @@ def build_container(
         health,
         sun,
         backup,
+        clock=clock,
+        token_ttl_days=settings.token_ttl_days,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 

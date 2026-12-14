@@ -467,9 +467,13 @@ async function renderHistory() {
 async function renderUsers() {
   if (!isAdmin()) return;
   const users = await api("/api/users");
-  $("#user-list").innerHTML = users.map((u) => `<div class="list-item"><div class="grow"><b>${esc(u.name)}</b>
-    <small>${esc(u.role)} · ${esc(u.permissions.join(", "))}</small></div>
-    ${u.id !== state.me.id ? `<button class="ghost small" data-del-user="${esc(u.id)}">Sil</button>` : ""}</div>`).join("");
+  const expiry = (u) => u.disabled ? "⛔ iptal edildi"
+    : u.token_expires_at ? `anahtar ${new Date(u.token_expires_at).toLocaleDateString("tr-TR")} tarihine kadar geçerli` : "süresiz anahtar (demo)";
+  $("#user-list").innerHTML = users.map((u) => `<div class="list-item ${u.disabled ? "disabled" : ""}"><div class="grow"><b>${esc(u.name)}</b>
+    <small>${esc(u.role)} · ${esc(expiry(u))}</small></div>
+    ${u.id !== state.me.id ? `<button class="ghost small" data-reset-user="${esc(u.id)}">Yeni anahtar</button>
+      ${u.disabled ? "" : `<button class="ghost small" data-revoke-user="${esc(u.id)}">İptal et</button>`}
+      <button class="ghost small" data-del-user="${esc(u.id)}">Sil</button>` : ""}</div>`).join("");
 }
 
 // ------------------------------------------------------------ WebSocket
@@ -578,6 +582,16 @@ document.addEventListener("click", async (ev) => {
     await attempt(() => api("/api/simulate/sensor", { method: "POST", body: { device_id, attribute, value: true } }), "Sensör olayı gönderildi");
     return renderSecurity();
   }
+  if (ds.resetUser) {
+    const r = await attempt(() => api(`/api/users/${ds.resetUser}/token`, { method: "POST" }));
+    if (r) { $("#new-user-token").innerHTML = `${esc(r.name)} için yeni anahtar (bir kez gösterilir): <code>${esc(r.token)}</code>`; renderUsers(); }
+    return;
+  }
+  if (ds.revokeUser) {
+    if (!confirm("Bu hesabın anahtarı hemen geçersiz olacak. Devam edilsin mi?")) return;
+    await attempt(() => api(`/api/users/${ds.revokeUser}/revoke`, { method: "POST" }), "Hesap iptal edildi");
+    return renderUsers();
+  }
   if (ds.delUser) { await attempt(() => api(`/api/users/${ds.delUser}`, { method: "DELETE" }), "Kullanıcı silindi"); return renderUsers(); }
 });
 
@@ -595,6 +609,15 @@ document.addEventListener("change", (ev) => {
 
 $("#token-form").addEventListener("submit", (e) => { e.preventDefault(); login($("#token-input").value.trim()); });
 $("#logout").onclick = logout;
+$("#rotate-token").onclick = async () => {
+  if (!confirm("Erişim anahtarınız yenilenecek; eski anahtar (ve onu kullanan diğer cihazlarınız) hemen geçersiz olur.")) return;
+  const r = await attempt(() => api("/api/me/token", { method: "POST" }));
+  if (!r) return;
+  state.token = r.token;
+  localStorage.setItem("smarthome.token", r.token);
+  state.ws?.close(); // yeni anahtarla yeniden bağlanır
+  prompt("Yeni erişim anahtarınız (bir kez gösterilir, kopyalayın):", r.token);
+};
 $("#undo").onclick = async () => { const r = await attempt(() => api("/api/history/undo", { method: "POST" })); if (r) { toast(r.description); await loadAll(); showView(state.view); } };
 $("#redo").onclick = async () => { const r = await attempt(() => api("/api/history/redo", { method: "POST" })); if (r) { toast(r.description); await loadAll(); showView(state.view); } };
 $("#disarm").onclick = () => securityAction("/api/security/disarm", { pin: $("#pin").value });

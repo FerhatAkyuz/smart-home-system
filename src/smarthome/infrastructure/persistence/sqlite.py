@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from datetime import datetime
 from pathlib import Path
 
 from smarthome.application.ports import (
@@ -38,7 +39,8 @@ CREATE TABLE IF NOT EXISTS devices (
     version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+    token_expires_at TEXT, disabled INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, device_id TEXT,
@@ -66,6 +68,8 @@ class SQLiteDatabase:
         self._migrate_plaintext_tokens()
         self.conn.executescript(SCHEMA)
         self._add_column_if_missing("devices", "version", "INTEGER NOT NULL DEFAULT 0")  # v1.1 → v1.2
+        self._add_column_if_missing("users", "token_expires_at", "TEXT")
+        self._add_column_if_missing("users", "disabled", "INTEGER NOT NULL DEFAULT 0")
         self.lock = threading.RLock()
 
     def _add_column_if_missing(self, table: str, column: str, ddl: str) -> None:
@@ -166,7 +170,15 @@ class SQLiteUserRepository(UserRepository):
 
     @staticmethod
     def _to_user(row: sqlite3.Row) -> User:
-        return User(id=row["id"], name=row["name"], role=Role(row["role"]), token_hash=row["token_hash"])
+        expires = row["token_expires_at"]
+        return User(
+            id=row["id"],
+            name=row["name"],
+            role=Role(row["role"]),
+            token_hash=row["token_hash"],
+            token_expires_at=datetime.fromisoformat(expires) if expires else None,
+            disabled=bool(row["disabled"]),
+        )
 
     def get(self, entity_id: str) -> User | None:
         rows = self._db.query("SELECT * FROM users WHERE id=?", (entity_id,))
@@ -181,9 +193,17 @@ class SQLiteUserRepository(UserRepository):
 
     def save(self, entity: User) -> None:
         self._db.execute(
-            "INSERT INTO users(id,name,role,token_hash) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
-            "name=excluded.name, role=excluded.role, token_hash=excluded.token_hash",
-            (entity.id, entity.name, entity.role.value, entity.token_hash),
+            "INSERT INTO users(id,name,role,token_hash,token_expires_at,disabled) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET name=excluded.name, role=excluded.role, token_hash=excluded.token_hash, "
+            "token_expires_at=excluded.token_expires_at, disabled=excluded.disabled",
+            (
+                entity.id,
+                entity.name,
+                entity.role.value,
+                entity.token_hash,
+                entity.token_expires_at.isoformat() if entity.token_expires_at else None,
+                int(entity.disabled),
+            ),
         )
 
     def delete(self, entity_id: str) -> bool:
