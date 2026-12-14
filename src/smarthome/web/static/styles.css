@@ -198,3 +198,24 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 
 .button-like { display: inline-block; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer; }
 .button-like:hover { background: var(--panel-2); }
+
+/* ---------- görsel kural oluşturucu ---------- */
+.tabs { display: flex; gap: 4px; background: var(--panel-2); border-radius: 10px; padding: 3px; }
+.tab { background: transparent; color: var(--muted); font-weight: 500; padding: 6px 12px; }
+.tab.active { background: var(--accent); color: #1a1205; }
+.builder { display: flex; flex-direction: column; gap: 12px; }
+.builder fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 4px; margin: 0; }
+.builder legend { color: var(--accent); font-weight: 600; padding: 0 6px; }
+.builder .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: end; }
+.builder label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.builder label input, .builder label select { margin: 0; }
+.builder .check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--text); margin-bottom: 8px; }
+.builder .check input { width: auto; }
+.builder .days { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.builder .days label { flex-direction: row; align-items: center; gap: 4px; color: var(--text); }
+.builder .days input { width: auto; margin: 0; }
+.builder .action { border-top: 1px dashed var(--line); padding-top: 10px; margin-bottom: 8px; }
+.builder .action:first-of-type { border-top: none; padding-top: 0; }
+.preview { background: #0a0d12; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px;
+  max-height: 220px; overflow: auto; margin: 0 0 10px; white-space: pre-wrap; }
+.small-text { font-size: 12px; margin: 4px 0; }

@@ -114,12 +114,30 @@
             <div id="rule-list" class="list"></div>
           </div>
           <div class="card">
-            <h3>Yeni Kural (JSON)</h3>
-            <p class="muted">Tetikleyici → Koşul (Specification) → Eylemler</p>
-            <textarea id="rule-json" rows="16" spellcheck="false"></textarea>
-            <div class="row">
-              <button id="rule-create">Kuralı Kaydet</button>
-              <button id="rule-example" class="ghost">Örnek Yükle</button>
+            <div class="row between">
+              <h3>Yeni Kural</h3>
+              <div class="tabs" role="tablist">
+                <button class="tab active" data-tab="builder" role="tab">🧩 Görsel</button>
+                <button class="tab" data-tab="json" role="tab">{ } JSON</button>
+              </div>
+            </div>
+            <div id="tab-builder">
+              <div id="rule-builder" class="builder"></div>
+              <p class="muted small-text">Oluşan kural (sunucuda aynı JSON dilinde doğrulanır):</p>
+              <pre id="rule-preview" class="preview"></pre>
+              <div class="row">
+                <button id="builder-save">Kuralı Kaydet</button>
+                <button id="builder-to-json" class="ghost">JSON'da düzenle</button>
+                <button id="builder-reset" class="ghost">Temizle</button>
+              </div>
+            </div>
+            <div id="tab-json" class="hidden">
+              <p class="muted">Tetikleyici → Koşul (Specification) → Eylemler</p>
+              <textarea id="rule-json" rows="16" spellcheck="false"></textarea>
+              <div class="row">
+                <button id="rule-create">Kuralı Kaydet</button>
+                <button id="rule-example" class="ghost">Örnek Yükle</button>
+              </div>
             </div>
             <p id="rule-error" class="error"></p>
           </div>

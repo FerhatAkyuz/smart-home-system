@@ -331,6 +331,7 @@ async function renderRules() {
     <span class="topic">${esc(l.trigger)}</span><span>${esc(l.rule_name)} ${l.errors.length ? "⚠️ " + esc(l.errors.join("; ")) : "✓"}</span></li>`).join("")
     || '<li class="muted">Henüz çalışan kural yok</li>';
   if (!$("#rule-json").value) $("#rule-json").value = JSON.stringify(RULE_EXAMPLE, null, 2);
+  await ensureBuilder();
   $("#rule-create").disabled = !manage;
 }
 
@@ -686,6 +687,247 @@ $("#device-form").addEventListener("submit", async (e) => {
   if (d) { state.devices.set(d.id, d); $("#dev-name").value = ""; renderDevices(); }
 });
 window.addEventListener("resize", () => showView(state.view));
+
+// ------------------------------------------------------- görsel kural oluşturucu
+// Form → kural JSON'u. Sunucu aynı JSON'u Interpreter ile ayrıştırıp doğrular;
+// oluşturucu yalnızca bir sunum kolaylığıdır, iş kuralı içermez.
+const DAYS = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
+const isSensor = (d) => d && (d.type.endsWith("_sensor") || d.type === "smoke_detector");
+const builder = {
+  catalog: null,
+  modes: [],
+  model: null,
+  fresh() {
+    const first = [...state.devices.values()].find(isSensor) || [...state.devices.values()][0];
+    const target = [...state.devices.values()].find((d) => d.type === "light") || first;
+    return {
+      name: "",
+      trigger: { kind: "device", device: first?.id, attribute: Object.keys(first?.state || {})[0], op: "==",
+        value: "true", time: "07:00", weekdays: [0, 1, 2, 3, 4, 5, 6], sun: "sunset", offset: 0 },
+      cond: { dark: false, notAway: false, window: false, from: "22:00", to: "06:00" },
+      actions: [{ type: "set", device: target?.id, attribute: "power", value: "true", delay: 0,
+        scene: state.scenes[0]?.id || "", mode: "eco", message: "", severity: "info" }],
+      cooldown: 0,
+    };
+  },
+};
+
+function specOf(deviceId, attribute) {
+  const d = state.devices.get(deviceId);
+  if (!d || !builder.catalog) return null;
+  const entry = builder.catalog.find((c) => c.type === d.type && c.vendor === "generic") ||
+    builder.catalog.find((c) => c.type === d.type);
+  return entry?.attributes?.[attribute] || null;
+}
+
+function parseValue(spec, raw) {
+  if (!spec) return raw;
+  if (spec.type === "bool") return raw === true || raw === "true";
+  if (spec.type === "int") return parseInt(raw, 10);
+  if (spec.type === "float") return parseFloat(raw);
+  return raw;
+}
+
+function valueInput(path, spec, current) {
+  if (!spec || spec.type === "bool") {
+    return `<select data-b="${path}"><option value="true" ${String(current) === "true" ? "selected" : ""}>açık / evet</option>
+      <option value="false" ${String(current) === "false" ? "selected" : ""}>kapalı / hayır</option></select>`;
+  }
+  if (spec.choices) {
+    return `<select data-b="${path}">${spec.choices.map((c) => `<option ${c === current ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+  }
+  if (spec.type === "int" || spec.type === "float") {
+    return `<input type="number" data-b="${path}" value="${esc(current)}" ${spec.min != null ? `min="${spec.min}"` : ""} ${spec.max != null ? `max="${spec.max}"` : ""} step="${spec.type === "int" ? 1 : 0.5}">`;
+  }
+  return `<input data-b="${path}" value="${esc(current)}">`;
+}
+
+const deviceOptions = (selected, filter = () => true) => [...state.devices.values()].filter(filter)
+  .map((d) => `<option value="${esc(d.id)}" ${d.id === selected ? "selected" : ""}>${ICONS[d.type]} ${esc(d.name)}</option>`).join("");
+
+function attrOptions(deviceId, selected, writableOnly) {
+  const d = state.devices.get(deviceId);
+  return Object.keys(d?.state || {}).filter((a) => !writableOnly || specOf(deviceId, a)?.writable)
+    .map((a) => `<option ${a === selected ? "selected" : ""}>${esc(a)}</option>`).join("");
+}
+
+function renderBuilder() {
+  const m = builder.model;
+  const t = m.trigger;
+  let trig = `<div class="grid"><label>Tür<select data-b="trigger.kind">
+      <option value="device" ${t.kind === "device" ? "selected" : ""}>Cihaz / sensör olayı</option>
+      <option value="time" ${t.kind === "time" ? "selected" : ""}>Belirli saat</option>
+      <option value="sun" ${t.kind === "sun" ? "selected" : ""}>Gün doğumu / batımı</option></select></label>`;
+  if (t.kind === "device") {
+    const spec = specOf(t.device, t.attribute);
+    const numeric = spec && (spec.type === "int" || spec.type === "float");
+    trig += `<label>Cihaz<select data-b="trigger.device">${deviceOptions(t.device)}</select></label>
+      <label>Öznitelik<select data-b="trigger.attribute">${attrOptions(t.device, t.attribute, false)}</select></label>
+      ${numeric ? `<label>Karşılaştırma<select data-b="trigger.op"><option value="==" ${t.op === "==" ? "selected" : ""}>=</option>
+        <option value=">" ${t.op === ">" ? "selected" : ""}>&gt;</option><option value="<" ${t.op === "<" ? "selected" : ""}>&lt;</option></select></label>` : ""}
+      <label>Değer${valueInput("trigger.value", spec, t.value)}</label></div>`;
+  } else if (t.kind === "time") {
+    trig += `<label>Saat<input type="time" data-b="trigger.time" value="${esc(t.time)}"></label></div>
+      <div class="days">${DAYS.map((d, i) => `<label><input type="checkbox" data-day="${i}" ${t.weekdays.includes(i) ? "checked" : ""}>${d}</label>`).join("")}</div>`;
+  } else {
+    trig += `<label>Olay<select data-b="trigger.sun"><option value="sunset" ${t.sun === "sunset" ? "selected" : ""}>Gün batımı</option>
+      <option value="sunrise" ${t.sun === "sunrise" ? "selected" : ""}>Gün doğumu</option></select></label>
+      <label>Fark (dk, − önce)<input type="number" min="-720" max="720" data-b="trigger.offset" value="${t.offset}"></label></div>`;
+  }
+  const c = m.cond;
+  const conds = `<label class="check"><input type="checkbox" data-b="cond.dark" ${c.dark ? "checked" : ""}>Yalnızca hava karanlıkken</label>
+    <label class="check"><input type="checkbox" data-b="cond.notAway" ${c.notAway ? "checked" : ""}>Alarm “dışarıda” kuruluyken çalışmasın</label>
+    <label class="check"><input type="checkbox" data-b="cond.window" ${c.window ? "checked" : ""}>Yalnızca şu saatler arasında</label>
+    ${c.window ? `<div class="grid"><label>Başlangıç<input type="time" data-b="cond.from" value="${esc(c.from)}"></label>
+      <label>Bitiş<input type="time" data-b="cond.to" value="${esc(c.to)}"></label></div>` : ""}`;
+  const acts = m.actions.map((a, i) => {
+    let body = `<label>Ne yapılsın?<select data-b="actions.${i}.type">
+      ${[["set", "Cihazı ayarla"], ["scene", "Sahne uygula"], ["energy_mode", "Enerji modu"], ["notify", "Bildirim gönder"]]
+        .map(([v, l]) => `<option value="${v}" ${a.type === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+    if (a.type === "set") {
+      body += `<label>Cihaz<select data-b="actions.${i}.device">${deviceOptions(a.device, (d) => !isSensor(d))}</select></label>
+        <label>Öznitelik<select data-b="actions.${i}.attribute">${attrOptions(a.device, a.attribute, true)}</select></label>
+        <label>Değer${valueInput(`actions.${i}.value`, specOf(a.device, a.attribute), a.value)}</label>`;
+    } else if (a.type === "scene") {
+      body += `<label>Sahne<select data-b="actions.${i}.scene">${state.scenes.map((s) => `<option value="${esc(s.id)}" ${s.id === a.scene ? "selected" : ""}>${esc(s.icon)} ${esc(s.name)}</option>`).join("")}</select></label>`;
+    } else if (a.type === "energy_mode") {
+      body += `<label>Mod<select data-b="actions.${i}.mode">${builder.modes.map((md) => `<option value="${md.key}" ${md.key === a.mode ? "selected" : ""}>${esc(md.label)}</option>`).join("")}</select></label>`;
+    } else {
+      body += `<label>Mesaj<input data-b="actions.${i}.message" value="${esc(a.message)}" placeholder="ör. Kapı açık kaldı"></label>
+        <label>Önem<select data-b="actions.${i}.severity">${["info", "warning", "critical"].map((s) => `<option ${s === a.severity ? "selected" : ""}>${s}</option>`).join("")}</select></label>`;
+    }
+    body += `<label>Gecikme (sn)<input type="number" min="0" max="86400" data-b="actions.${i}.delay" value="${a.delay}"></label>`;
+    return `<div class="action"><div class="grid">${body}</div>
+      ${m.actions.length > 1 ? `<button class="ghost small" data-bact="remove" data-i="${i}">Eylemi kaldır</button>` : ""}</div>`;
+  }).join("");
+  $("#rule-builder").innerHTML = `
+    <label>Kural adı<input data-b="name" value="${esc(m.name)}" placeholder="ör. Akşam salon ışığı"></label>
+    <fieldset><legend>1 · Ne zaman?</legend>${trig}</fieldset>
+    <fieldset><legend>2 · Hangi koşulda? <small class="muted">(isteğe bağlı)</small></legend>${conds}</fieldset>
+    <fieldset><legend>3 · Ne yapılsın?</legend>${acts}
+      <button class="ghost small" data-bact="add">+ Eylem ekle</button></fieldset>
+    <label>Tekrar tetiklenme beklemesi (sn)<input type="number" min="0" data-b="cooldown" value="${m.cooldown}"></label>`;
+  $("#rule-preview").textContent = JSON.stringify(builderToRule(m), null, 2);
+}
+
+function builderToRule(m) {
+  const t = m.trigger;
+  let trigger;
+  if (t.kind === "device") {
+    const d = state.devices.get(t.device);
+    const value = parseValue(specOf(t.device, t.attribute), t.value);
+    trigger = { event: isSensor(d) ? "sensor.reported" : "device.state_changed", device_id: t.device, attribute: t.attribute };
+    if (t.op === ">") trigger.above = value; else if (t.op === "<") trigger.below = value; else trigger.value = value;
+  } else if (t.kind === "time") {
+    trigger = { time: t.time };
+    if (t.weekdays.length < 7) trigger.weekdays = [...t.weekdays].sort();
+  } else {
+    trigger = { sun: t.sun, offset_minutes: parseInt(t.offset, 10) || 0 };
+  }
+  const parts = [];
+  if (m.cond.dark) parts.push({ sun: "dark" });
+  if (m.cond.notAway) parts.push({ not: { security_mode: "armed_away" } });
+  if (m.cond.window) parts.push({ time_between: [m.cond.from, m.cond.to] });
+  const rule = { name: m.name.trim() || "Adsız kural", trigger };
+  if (parts.length === 1) rule.condition = parts[0];
+  else if (parts.length > 1) rule.condition = { all: parts };
+  rule.actions = m.actions.map((a) => {
+    let out;
+    if (a.type === "set") out = { type: "set", device_id: a.device, attribute: a.attribute, value: parseValue(specOf(a.device, a.attribute), a.value) };
+    else if (a.type === "scene") out = { type: "scene", scene_id: a.scene };
+    else if (a.type === "energy_mode") out = { type: "energy_mode", mode: a.mode };
+    else out = { type: "notify", title: m.name.trim() || "Otomasyon", message: a.message, severity: a.severity };
+    const delay = parseInt(a.delay, 10) || 0;
+    if (delay > 0) out.delay_seconds = delay;
+    return out;
+  });
+  const cooldown = parseInt(m.cooldown, 10) || 0;
+  if (cooldown > 0) rule.cooldown_seconds = cooldown;
+  return rule;
+}
+
+async function ensureBuilder() {
+  if (!builder.catalog) [builder.catalog, builder.modes] = await Promise.all([api("/api/devices/catalog"), api("/api/energy/modes")]);
+  if (!builder.model) builder.model = builder.fresh();
+  renderBuilder();
+}
+
+function setPath(obj, path, value) {
+  const keys = path.split(".");
+  const last = keys.pop();
+  const target = keys.reduce((o, k) => o[k], obj);
+  target[last] = value;
+}
+
+$("#rule-builder").addEventListener("change", (ev) => {
+  const el = ev.target;
+  const m = builder.model;
+  if (el.dataset.day !== undefined) {
+    const day = Number(el.dataset.day);
+    m.trigger.weekdays = el.checked ? [...new Set([...m.trigger.weekdays, day])] : m.trigger.weekdays.filter((d) => d !== day);
+  } else if (el.dataset.b) {
+    setPath(m, el.dataset.b, el.type === "checkbox" ? el.checked : el.value);
+    // Metin/sayı alanı: formu yeniden çizme (aynı anda tıklanan düğme kaybolmasın), yalnızca önizleme
+    if (el.tagName === "INPUT" && el.type !== "checkbox") {
+      $("#rule-preview").textContent = JSON.stringify(builderToRule(m), null, 2);
+      return;
+    }
+    // Cihaz değişince öznitelik/değeri o cihaza uygun ilk değerlere çek
+    if (el.dataset.b === "trigger.device") {
+      m.trigger.attribute = Object.keys(state.devices.get(m.trigger.device).state)[0];
+      m.trigger.value = "true"; m.trigger.op = "==";
+    }
+    const act = el.dataset.b.match(/^actions\.(\d+)\.device$/);
+    if (act) {
+      const a = m.actions[Number(act[1])];
+      a.attribute = Object.keys(state.devices.get(a.device).state).find((k) => specOf(a.device, k)?.writable);
+      const spec = specOf(a.device, a.attribute);
+      a.value = spec?.type === "bool" ? "true" : spec?.choices ? spec.choices[0] : spec?.min ?? "";
+    }
+    if (/^actions\.\d+\.attribute$/.test(el.dataset.b)) {
+      const a = m.actions[Number(el.dataset.b.split(".")[1])];
+      const spec = specOf(a.device, a.attribute);
+      a.value = spec?.type === "bool" ? "true" : spec?.choices ? spec.choices[0] : spec?.min ?? "";
+    }
+  }
+  renderBuilder();
+});
+$("#rule-builder").addEventListener("input", (ev) => {
+  // Metin/sayı alanlarında yazarken yalnızca önizlemeyi güncelle (odak kaybolmasın)
+  if (ev.target.dataset.b && ev.target.tagName === "INPUT" && ev.target.type !== "checkbox") {
+    setPath(builder.model, ev.target.dataset.b, ev.target.value);
+    $("#rule-preview").textContent = JSON.stringify(builderToRule(builder.model), null, 2);
+  }
+});
+$("#rule-builder").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-bact]");
+  if (!b) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (b.dataset.bact === "add") builder.model.actions.push({ ...builder.fresh().actions[0] });
+  if (b.dataset.bact === "remove") builder.model.actions.splice(Number(b.dataset.i), 1);
+  renderBuilder();
+});
+$("#builder-save").onclick = async () => {
+  $("#rule-error").textContent = "";
+  try {
+    await api("/api/rules", { method: "POST", body: builderToRule(builder.model) });
+    toast("Kural kaydedildi ✓");
+    builder.model = builder.fresh();
+    renderRules();
+  } catch (e) { $("#rule-error").textContent = e.message; }
+};
+$("#builder-reset").onclick = () => { builder.model = builder.fresh(); renderBuilder(); };
+$("#builder-to-json").onclick = () => {
+  $("#rule-json").value = JSON.stringify(builderToRule(builder.model), null, 2);
+  switchRuleTab("json");
+};
+function switchRuleTab(tab) {
+  $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+  $("#tab-builder").classList.toggle("hidden", tab !== "builder");
+  $("#tab-json").classList.toggle("hidden", tab !== "json");
+}
+$$(".tab").forEach((t) => { t.onclick = (ev) => { ev.stopPropagation(); switchRuleTab(t.dataset.tab); }; });
 
 // ------------------------------------------------------------- başlangıç
 if (state.token) login(state.token); else $("#login").classList.remove("hidden");
