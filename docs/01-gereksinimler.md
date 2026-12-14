@@ -143,6 +143,12 @@ flowchart LR
 | FR-28 *(v1.1)* | Geçersiz referanslı veya döngü oluşturan kurallar kaydedilmemelidir. | Orta | `test_rule_validation.py` |
 | FR-29 *(v1.1)* | Enerji tüketimi zaman üzerinden ölçülmeli (kWh), cihaz bazında raporlanmalıdır. | Orta | `test_energy_meter.py` |
 | FR-30 *(v1.1)* | Olay geçmişi yeniden başlatmada korunmalı ve cihaz/konu/zamana göre sorgulanabilmelidir. | Düşük | `test_event_store.py` |
+| FR-31 *(v1.2)* | Sessiz kalan sensörler tespit edilmeli, düşük pil uyarısı verilmelidir. | Yüksek | `test_device_health.py` |
+| FR-32 *(v1.2)* | Gecikmeli eylemler yeniden başlatmadan etkilenmemelidir. | Orta | `TestPersistentTimers` |
+| FR-33 *(v1.2)* | Kurallar konuma göre gün doğumu/batımında tetiklenebilmelidir. | Orta | `test_sun.py` |
+| FR-34 *(v1.2)* | Eşzamanlı düzenlemede kayıp güncelleme önlenmelidir. | Orta | `test_optimistic_locking.py` |
+| FR-35 *(v1.2)* | Yapılandırma yedeklenip doğrulanarak geri yüklenebilmelidir. | Orta | `test_backup.py` |
+| FR-36 *(v1.2)* | Kurallar JSON bilgisi gerektirmeden görsel olarak oluşturulabilmelidir. | Orta | `tests/e2e/` |
 
 ## 1.6 İşlevsel Olmayan Gereksinimler
 
@@ -160,4 +166,6 @@ flowchart LR
 | NFR-09 | **Kullanılabilirlik** | Arayüz Türkçe, mobil uyumlu ve canlı güncellenen olmalıdır. | Duyarlı CSS, WebSocket |
 | NFR-10 | **Taşınabilirlik** | Tek komutla (Docker veya pip) çalıştırılabilmelidir. | `Dockerfile`, `docker-compose.yml`, `pyproject.toml` |
 | NFR-11 | **Gözlemlenebilirlik** | Tüm domain olayları ve komutlar izlenebilmelidir. | EventLog, CommandInvoker audit, `/api/events`; Prometheus `/api/metrics`, `X-Request-ID` (v1.1) |
+| NFR-13 *(v1.2)* | **Güvenilirlik** | Ağ hatasında yeniden denenen istekler tekrar çalışmamalıdır. | `Idempotency-Key` middleware |
+| NFR-14 *(v1.2)* | **Güvenlik** | Erişim anahtarlarının ömrü sınırlı olmalı, anahtar iptal edilebilmelidir. | Süre sonu, yenileme, iptal (ADR-0016) |
 | NFR-12 *(v1.1)* | **Sürdürülebilirlik** | Mimari kurallar ve kod kalitesi otomatik denetlenmelidir. | AST mimari testleri, ruff, mypy, pre-commit, CI lint işi |

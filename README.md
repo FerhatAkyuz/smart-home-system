@@ -1,12 +1,12 @@
 # 🏠 Akıllı Ev Otomasyon Sistemi
 
 > **Yazılım Tasarımı ve Mimarisi** dersi dönem projesi
-> Hexagonal mimari · 17 GoF deseni · SOLID · 207 test · %98 kapsama · ruff + mypy · canlı web paneli
+> Hexagonal mimari · 18 GoF deseni · SOLID · 283 test (özellik tabanlı + e2e dahil) · %98 kapsama · ruff + mypy · canlı web paneli
 
 [![CI](https://github.com/FerhatAkyuz/smart-home-system/actions/workflows/ci.yml/badge.svg)](https://github.com/FerhatAkyuz/smart-home-system/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13-blue)
 ![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)
-![Tests](https://img.shields.io/badge/tests-207-brightgreen)
+![Tests](https://img.shields.io/badge/tests-283-brightgreen)
 ![Lint](https://img.shields.io/badge/lint-ruff%20%2B%20mypy-261230)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -23,6 +23,7 @@ birlikte gelir; kurduğunuz anda ev "yaşamaya" başlar.
 ## İçindekiler
 
 - [Özellikler](#-özellikler)
+- [v1.2: Ölç, Kanıtla, Sertleştir](#-v12-ölç-kanıtla-sertleştir)
 - [v1.1: Kendini Eleştiren Sürüm](#-v11-kendini-eleştiren-sürüm)
 - [Hızlı Başlangıç](#-hızlı-başlangıç)
 - [Mimari](#-mimari)
@@ -39,19 +40,45 @@ birlikte gelir; kurduğunuz anda ev "yaşamaya" başlar.
 | Alan | Neler yapılabilir? |
 |---|---|
 | 💡 **Cihazlar** | 10 cihaz tipi: ışık (parlaklık/renk), termostat (histerezisli), kapı kilidi, akıllı priz (güç ölçümü), kamera, panjur + hareket/sıcaklık/duman/kapı-pencere sensörleri |
+| 🩺 **Cihaz sağlığı** | Son görülme takibi, sessiz kalan sensörü otomatik çevrimdışı işaretleme, düşük/kritik pil uyarıları |
 | 🏭 **Satıcı entegrasyonu** | Farklı protokollü "Lumi" ampulleri ve Fahrenheit kullanan "ThermoCo" termostatları adaptörlerle sisteme uyarlanır |
 | 🏘️ **Ev topolojisi** | Ev → Kat → Oda → Cihaz ağacı; her seviyede toplam güç ve cihaz sayısı |
 | ↶ **Geri al / Yinele** | Kullanıcıya özel geçmiş; sahneler ve enerji modları dahil tek tıkla geri alma; başkasının daha yeni değişikliğini ezmeyen çakışma tespiti |
 | 🎬 **Sahneler** | "İyi Geceler", "Film Gecesi"... Oluştur, kopyala, cihazların anlık durumundan yakala |
-| ⚙️ **Otomasyon** | JSON kural dili: *olay/saat tetikleyici → VE/VEYA/DEĞİL koşul ağacı → eylemler*; gecikmeli eylemler ("2 dk hareket yoksa kapat"), kaydederken referans doğrulama ve **sonsuz döngü tespiti** |
+| ⚙️ **Otomasyon** | **Görsel kural oluşturucu** veya JSON kural dili: *olay / saat / gün doğumu-batımı → VE/VEYA/DEĞİL koşul ağacı → eylemler*; yeniden başlatmaya dayanıklı gecikmeli eylemler, referans doğrulama ve **sonsuz döngü tespiti** |
 | 🛡️ **Güvenlik** | 6 durumlu alarm makinesi (çıkış/giriş gecikmeli), PIN (hash'li), 3 hatalı denemede kilitlenme, dumanda otomatik kapı açma; hash'li API anahtarları, hız sınırı, CSP |
 | ⚡ **Enerji** | Gerçek kWh sayacı (güç × zaman entegrali), cihaz bazlı tüketim, ölçüme dayalı ₺ maliyet tahmini, Konfor/Eko/Dışarıda/Gece modları |
 | 🔔 **Bildirimler** | Önem derecesine göre Uygulama → Push → E-posta → SMS yönlendirme, sessiz saatler |
 | 👥 **Yetkilendirme** | Yönetici / Aile Üyesi / Misafir rolleri (misafir kilidi açamaz, alarmı kapatamaz) |
-| 🌐 **API & Arayüz** | 53 uçlu REST API (Swagger), WebSocket ile canlı olay akışı, duyarlı Türkçe web paneli |
-| 💾 **Kalıcılık** | Bellek içi veya SQLite (tek parametre); kalıcı, filtrelenebilir olay geçmişi |
+| 🌐 **API & Arayüz** | 60 uçlu REST API (Swagger), WebSocket ile canlı olay akışı, duyarlı Türkçe web paneli |
+| 💾 **Kalıcılık** | Bellek içi veya SQLite (tek parametre); kalıcı olay geçmişi; **yedekleme / geri yükleme** (ya hep ya hiç) |
+| 🔒 **API sağlamlığı** | İyimser kilitleme (`ETag`/`If-Match`), `Idempotency-Key`, süreli ve iptal edilebilir erişim anahtarları |
 | 📈 **Gözlemlenebilirlik** | Prometheus `/api/metrics`, `X-Request-ID`, istek süresi, erişim günlüğü |
 | 🐳 **Dağıtım** | Docker, docker-compose, GitHub Actions CI |
+
+---
+
+## 🔬 v1.2: Ölç, Kanıtla, Sertleştir
+
+İkinci öz eleştiri turunda yalnızca eksikler değil, **ölçülmemiş iddialar**
+ve **test edilmemiş varsayımlar** da sorgulandı:
+
+| # | v1.1'deki sorun | v1.2 çözümü |
+|---|---|---|
+| 1 | Pili biten sensör sessizce susuyordu | Cihaz sağlık izleyicisi + pil uyarıları |
+| 2 | Gecikmeli eylemler yeniden başlatmada kayboluyordu | Kalıcı zamanlayıcılar |
+| 3 | "Akşam" sabit saatle yazılıyordu | Gün doğumu/batımı tetikleyicileri (NOAA hesabı) |
+| 4 | Eşzamanlı düzenlemede son yazan kazanıyordu | İyimser kilitleme (ETag / If-Match) |
+| 5 | Tekrarlanan istek iki kez çalışıyordu | Idempotency-Key |
+| 6 | Kurulum kaybolunca her şey elle giriliyordu | Yedekleme / geri yükleme |
+| 7 | Anahtarlar sonsuza kadar geçerliydi | Süre sonu, yenileme, iptal |
+| 8 | Kural yazmak JSON gerektiriyordu | Görsel kural oluşturucu |
+| 9 | Testler yalnızca örneklere dayanıyordu | Hypothesis → **3 gerçek hata bulundu, düzeltildi** |
+| 10 | "< 50 ms" iddiası ölçülmemişti | Ölçüldü; kural motoru **62×** hızlandı |
+
+![Görsel kural oluşturucu](docs/images/kural-olusturucu.png)
+
+Ayrıntılar: [CHANGELOG.md](CHANGELOG.md) · [docs/07-performans.md](docs/07-performans.md)
 
 ---
 
@@ -127,6 +154,8 @@ Ardından:
 6. **Kural yaz:** Otomasyon → JSON editöründe örneği kaydedin; Olay Akışı'nda `automation.rule_fired` olaylarını izleyin. Bekleyen gecikmeli eylemler "Bekleyen Zamanlayıcılar" kartında geri sayar.
 7. **Döngü tespiti:** "A ışığı değişince B'yi aç" ve "B değişince A'yı aç" kurallarını kaydetmeyi deneyin → `422: Kurallar sonsuz döngü oluşturuyor: A → B → A`.
 8. **Çakışma:** Üye olarak bir ışığı %30 yapın, yönetici olarak %60 yapın, üye olarak Geri Al → `409 UNDO_CONFLICT` (yöneticinin değişikliği ezilmez).
+9. **Görsel kural:** Otomasyon → 🧩 Görsel → "Salon Hareket → Salon Avize aç, 600 sn sonra kapat" kuralını formla kurun; altta oluşan JSON'u izleyin.
+10. **Yedek:** Kullanıcılar → ⬇️ Yedeği indir; dosyayı geri yüklerken önce özet ve onay gelir.
 
 ---
 
@@ -185,7 +214,8 @@ akışları, SOLID eşlemesi.
 | | **Proxy** — yetkilendirme | **State** — alarm sistemi | **Value Object** |
 | | | **Template Method** — cihaz yazma akışı | **Dependency Injection** |
 | | | **Chain of Responsibility** — bildirimler | **DTO** |
-| | | **Interpreter** — JSON kural dili | |
+| | | **Interpreter** — JSON kural dili | **Optimistic Lock** (v1.2) |
+| | | **Memento** — yan etkili geri alma, yedek (v1.2) | |
 
 Her desenin *hangi problemi çözdüğü*, *kodda nerede olduğu* ve *nasıl test
 edildiği*: [docs/03-tasarim-desenleri.md](docs/03-tasarim-desenleri.md)
@@ -225,16 +255,21 @@ home.arm_security("away", "1234")   # PermissionDeniedError → HTTP 403
 ## 🧪 Test
 
 ```bash
-pytest                                            # 207 test, ~2 sn
+pytest                                            # 283 test
 pytest --cov=smarthome --cov-report=term-missing  # %98 kapsama
 make check                                        # ruff + mypy + testler (CI ile aynı)
+python benchmarks/run.py --sqlite                 # performans ölçümü
+pip install -e ".[e2e]" && playwright install chromium && pytest tests/e2e  # tarayıcı testleri
 ```
 
 | Seviye | Test | Ne doğrulanır? |
 |---|---|---|
-| Birim | 161 | Domain kuralları, desenler, repository'ler, adaptörler, zamanlayıcı, enerji sayacı, kural doğrulayıcı |
-| Entegrasyon / uçtan uca | 37 | Facade + Proxy + tüm alt sistemler; gerçek HTTP, WebSocket, güvenlik başlıkları, hız sınırı, metrikler |
+| Birim | 200 | Domain kuralları, desenler, repository'ler, adaptörler, zamanlayıcı, enerji sayacı, güneş hesabı, sağlık izleyici, yedekleme |
+| Entegrasyon / uçtan uca | 55 | Facade + Proxy + tüm alt sistemler; HTTP, WebSocket, güvenlik, iyimser kilit, idempotency, anahtar yaşam döngüsü |
 | Mimari uygunluk | 9 | Katman bağımlılık kuralı AST analiziyle zorunlu |
+| Özellik tabanlı (Hypothesis) | 11 | De Morgan, JSON gidiş-dönüş, tam geri alma, enerji sayacı monotonluğu... (binlerce rastgele girdi) |
+| Performans | 6 | NFR-08 (< 50 ms) ve kural motoru ölçeklenmesi için gerileme testleri |
+| Tarayıcı (Playwright) | 2 | Görsel kural oluşturucu: formu doldur → kaydet → sunucudaki kuralı doğrula |
 
 Saat ve rastgelelik enjekte edildiği için tüm testler deterministiktir.
 Test planı ve gereksinim–test izlenebilirliği: [docs/05-test-plani.md](docs/05-test-plani.md)
@@ -253,17 +288,22 @@ smart-home-system/
 │   ├── api/               # FastAPI router'ları, WebSocket, DTO'lar, hata eşleme
 │   └── web/static/        # Tek sayfa kontrol paneli (HTML/CSS/JS)
 ├── tests/
-│   ├── unit/              # 161 birim testi
-│   ├── integration/       # 37 entegrasyon / uçtan uca test
-│   └── architecture/      # 9 mimari uygunluk testi
+│   ├── unit/              # 200 birim testi
+│   ├── integration/       # 55 entegrasyon / uçtan uca test
+│   ├── architecture/      # 9 mimari uygunluk testi
+│   ├── property/          # 11 Hypothesis özellik testi
+│   ├── performance/       # 6 performans gerileme testi
+│   └── e2e/               # 2 Playwright tarayıcı testi
+├── benchmarks/            # Performans ölçüm betiği
 ├── docs/
 │   ├── 01-gereksinimler.md       # SRS: aktörler, kullanım senaryoları, FR/NFR
 │   ├── 02-mimari.md              # Hexagonal, C4, akışlar, SOLID
-│   ├── 03-tasarim-desenleri.md   # 24 desen kataloğu
+│   ├── 03-tasarim-desenleri.md   # 26 desen kataloğu
 │   ├── 04-uml.md                 # Sınıf, durum, sıralama, aktivite, bileşen, dağıtım
 │   ├── 05-test-plani.md
 │   ├── 06-api.md                 # REST API ve kural dili rehberi
-│   └── adr/                      # 10 mimari karar kaydı
+│   ├── 07-performans.md          # Ölçümler, darboğaz analizi
+│   └── adr/                      # 17 mimari karar kaydı
 ├── CHANGELOG.md
 ├── Dockerfile · docker-compose.yml · Makefile · .pre-commit-config.yaml
 └── .github/workflows/ci.yml
@@ -281,7 +321,8 @@ smart-home-system/
 | [04 · UML](docs/04-uml.md) | 8 diyagram türü (Mermaid) |
 | [05 · Test Planı](docs/05-test-plani.md) | Strateji, kapsama, senaryo tablosu |
 | [06 · API Rehberi](docs/06-api.md) | Uç noktalar, hata kodları, curl örnekleri, kural dili, Prometheus |
-| [ADR'ler](docs/adr/) | 10 mimari karar ve gerekçeleri |
+| [07 · Performans](docs/07-performans.md) | Gecikme ölçümleri, kural motoru darboğazı ve 62× iyileştirme |
+| [ADR'ler](docs/adr/) | 17 mimari karar ve gerekçeleri |
 | [CHANGELOG](CHANGELOG.md) | Sürüm geçmişi ve v1.1 iyileştirmeleri |
 
 ---
@@ -300,6 +341,10 @@ smart-home-system/
 | `SMARTHOME_SEED` | 1 | Demo ev verisi yüklensin mi |
 | `SMARTHOME_EXIT_DELAY` | 30 | Alarm çıkış gecikmesi (sn) |
 | `SMARTHOME_ENTRY_DELAY` | 20 | Alarm giriş gecikmesi (sn) |
+| `SMARTHOME_SENSOR_TIMEOUT` | 180 | Sessiz sensörün çevrimdışı sayılma süresi (sn) |
+| `SMARTHOME_TOKEN_TTL_DAYS` | 90 | Yeni erişim anahtarlarının ömrü (gün, 0 = süresiz) |
+| `SMARTHOME_LATITUDE` / `SMARTHOME_LONGITUDE` | 41.0082 / 28.9784 | Gün doğumu/batımı için konum (varsayılan İstanbul) |
+| `SMARTHOME_UTC_OFFSET` | (sistem) | Saat dilimi farkı (ör. 3) |
 
 > ⚠️ Demo anahtarları yalnızca yerel geliştirme içindir; gerçek kurulumda
 > `SMARTHOME_ADMIN_TOKEN` ve `SMARTHOME_PIN` değiştirilmelidir.

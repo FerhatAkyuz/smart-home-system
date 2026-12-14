@@ -3,10 +3,12 @@
 ## 5.1 Strateji — Test Piramidi
 
 ```
-                ▲   Uçtan uca + entegrasyon (HTTP, WS,     37 test   tests/integration/
-               ▲▲▲  güvenlik, metrikler, Facade+Proxy)
-              ▲▲▲▲▲ Mimari uygunluk (AST)                   9 test   tests/architecture/
-            ▲▲▲▲▲▲▲▲ Birim (domain + uygulama + altyapı) 161 test   tests/unit/
+                 ▲    Tarayıcı (Playwright)                    2 test   tests/e2e/
+                ▲▲▲   Performans gerileme                      6 test   tests/performance/
+               ▲▲▲▲▲  Uçtan uca + entegrasyon                 55 test   tests/integration/
+              ▲▲▲▲▲▲  Özellik tabanlı (Hypothesis)            11 test   tests/property/
+             ▲▲▲▲▲▲▲  Mimari uygunluk (AST)                    9 test   tests/architecture/
+           ▲▲▲▲▲▲▲▲▲▲ Birim                                  200 test   tests/unit/
 ```
 
 * **Birim testleri** framework başlatmaz; domain ve uygulama katmanı bellek
@@ -36,9 +38,11 @@ pytest tests/unit/test_devices.py -k thermostat -v
 | application | %99 |
 | infrastructure | %97 |
 | api | %98 |
-| **Toplam** | **%98** (207 test, ~2 sn) |
+| **Toplam** | **%98** (283 test) |
 
-Ek kalite kapıları (CI): `ruff check`, `ruff format --check`, `mypy` (hatasız).
+Ek kalite kapıları (CI): `ruff check`, `ruff format --check`, `mypy` (hatasız), ayrı e2e işi (Playwright).
+
+**Özellik tabanlı testlerin bulduğu hatalar (v1.2):** açık ama %0 lamba; geri almanın cihaz kancası yan etkisini geri almaması; geri almanın kendi yan etkisinden doğan sahte çakışma. Ayrıntı: ADR-0017.
 
 ## 5.4 Test Senaryoları (seçme)
 
@@ -74,6 +78,16 @@ Ek kalite kapıları (CI): `ruff check`, `ruff format --check`, `mypy` (hatasız
 | T-28 | 10 hatalı anahtar denemesi | 429 + Retry-After | `test_brute_force_gets_429_with_retry_after` |
 | T-29 | v1.0 düz metin anahtarlı SQLite açılır | Otomatik hash göçü | `test_sqlite_v1_plaintext_tokens_are_migrated` |
 | T-30 | application'a `import sqlite3` eklenir | Mimari testi CI'ı kırar | `test_application_depends_only_on_domain` |
+| T-31 | Sensör 180 sn sessiz kalır | Çevrimdışı + sağlık uyarısı | `test_silent_sensor_goes_offline_and_recovers_on_report` |
+| T-32 | "2 dk sonra kapat" beklerken sunucu kapanır | Açılışta zamanlayıcı geri yüklenir, ışık kapanır | `test_rule_timer_survives_restart_with_sqlite` |
+| T-33 | 14 Aralık İstanbul gün batımı | 17:36 (±2 dk) | `test_matches_reference_times` |
+| T-34 | Eski ETag ile kontrol | 412 VERSION_CONFLICT, değer korunur | `test_etag_and_if_match_flow` |
+| T-35 | Aynı Idempotency-Key ile sahne iki kez | Bir kez çalışır, ikinci yanıt tekrar oynatılır | `test_retried_scene_activation_runs_once` |
+| T-36 | Hatalı yedek geri yüklenir | 422, mevcut ev değişmez | `test_invalid_backup_is_rejected_and_home_is_untouched` |
+| T-37 | Süresi dolmuş anahtar | 401 | `test_new_tokens_expire` |
+| T-38 | Rastgele komut dizisi tamamen geri alınır | Cihaz başlangıç durumuna döner (Hypothesis) | `test_undoing_everything_restores_initial_state` |
+| T-39 | 500 kuralla sensör olayı | p95 < 5 ms | `test_rule_engine_scales_with_relevant_rules_not_all_rules` |
+| T-40 | Görsel oluşturucuyla kural kaydı (tarayıcı) | Sunucudaki kural beklenen JSON | `test_builder_creates_sensor_rule_with_conditions_and_delay` |
 
 ## 5.5 Sürekli Entegrasyon
 

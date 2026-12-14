@@ -1,6 +1,6 @@
 # 3. Tasarım Desenleri Kataloğu
 
-Projede **17 GoF deseni** ve **7 kurumsal/mimari desen** kullanılmıştır.
+Projede **18 GoF deseni** ve **8 kurumsal/mimari desen** kullanılmıştır.
 Her desen gerçek bir problemi çözmek için seçilmiştir; aşağıda her biri
 için *problem → çözüm → kodda nerede → nasıl test edildi* verilmiştir.
 
@@ -30,6 +30,8 @@ için *problem → çözüm → kodda nerede → nasıl test edildi* verilmişti
 | 22 | Value Object | DDD | `AttributeSpec`, `SceneAction` |
 | 23 | Dependency Injection / Composition Root | Mimari | `infrastructure/container.py` |
 | 24 | DTO | Kurumsal | `api/schemas.py` |
+| 25 | Memento *(v1.2)* | Davranışsal | `SetAttributeCommand` (yan etkili geri alma), `BackupService` |
+| 26 | Optimistic Offline Lock *(v1.2)* | Kurumsal (PoEAA) | `Device.version`, `ETag`/`If-Match` |
 
 ---
 
@@ -396,6 +398,19 @@ değişmez nesneler.
 Hiçbir sınıf kendi bağımlılığını oluşturmaz. `build_container()` tüm nesne
 grafiğini tek yerde kurar; testler saat, repository ve simülatör tohumunu
 değiştirerek aynı fonksiyonu kullanır.
+
+### 25. Memento (v1.2)
+
+Hypothesis özellik testleri, geri almanın yalnızca hedef özniteliği
+saklamasının yetmediğini gösterdi (cihaz kancaları yan etki üretir).
+`SetAttributeCommand` artık çalışmadan önce/sonra cihazın yazılabilir
+durumunun anlık görüntüsünü alır; geri alma bu görüntüye sabit nokta
+yöntemiyle döner. `BackupService` aynı fikri tüm ev ölçeğinde uygular.
+
+### 26. Optimistic Offline Lock (v1.2)
+
+Her cihaz bir sürüm taşır; istemci gördüğü sürümü `If-Match` ile gönderir,
+arada değişiklik olduysa 412 döner. Kötümser kilidin aksine kimse beklemez.
 
 ### 24. DTO
 

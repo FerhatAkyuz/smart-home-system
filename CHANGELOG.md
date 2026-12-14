@@ -3,6 +3,31 @@
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme
 [Semantic Versioning](https://semver.org/lang/tr/) esaslıdır.
 
+## [1.2.0] — 2026-12-14 · "Ölç, kanıtla, sertleştir"
+
+İkinci öz eleştiri turu. Bu sefer yalnızca eksikler değil, ölçülmemiş
+iddialar ve test edilmemiş varsayımlar da sorgulandı: performans ölçüldü,
+özellik tabanlı testler 3 gerçek hata buldu.
+
+| # | Sorun (v1.1) | Çözüm (v1.2) | Belge |
+|---|---|---|---|
+| 1 | Pili biten sensör sessizce susuyor, sistem fark etmiyordu; kilit pili uyarısı yoktu | `DeviceHealthMonitor`: son görülme, nabız (`DeviceHeartbeat`), sessiz sensör → çevrimdışı, histerezisli pil uyarıları | ADR-0011 |
+| 2 | Bekleyen gecikmeli eylemler yeniden başlatmada kayboluyordu (ışık açık kalıyordu) | Veri olarak tanımlı kalıcı işler (`schedule_task`), `restore()`, gecikme toleransı | ADR-0007 |
+| 3 | "Akşam" sabit saatle yazılıyor, mevsimle kayıyordu | NOAA gün doğumu/batımı hesabı, `{"sun": "sunset"}` tetikleyicisi, `{"sun": "dark"}` koşulu | ADR-0012 |
+| 4 | Eşzamanlı iki kullanıcıda son yazan kazanıyordu (kayıp güncelleme) | Cihaz sürümü, `ETag` / `If-Match`, 412 `VERSION_CONFLICT` | ADR-0013 |
+| 5 | Ağ kopunca tekrarlanan istek işlemi iki kez çalıştırıyordu | `Idempotency-Key` middleware | ADR-0014 |
+| 6 | Kurulum kaybolunca her şey elle yeniden giriliyordu | Ya-hep-ya-hiç doğrulamalı yedekleme/geri yükleme | ADR-0015 |
+| 7 | Anahtarlar sonsuza kadar geçerliydi, iptal edilemiyordu | Süre sonu, yenileme, iptal | ADR-0016 |
+| 8 | Kural yazmak JSON bilgisi gerektiriyordu | Görsel kural oluşturucu + Playwright e2e testleri | — |
+| 9 | Testler yalnızca elle seçilmiş örneklerdi | Hypothesis ile 11 değişmez testi → **3 gerçek hata bulundu ve düzeltildi** (Memento tabanlı geri alma) | ADR-0017, ADR-0003 |
+| 10 | NFR-08 "< 50 ms" hiç ölçülmemişti | Ölçüm betiği; kural motorunda bulunan darboğaz önbellek + konu indeksiyle **62×** hızlandı; gerileme testleri | 07-performans |
+
+### Sayılarla
+- Testler: 207 → **283** (birim 200, entegrasyon 55, mimari 9, özellik 11, performans 6, tarayıcı 2), kapsama %98
+- REST uç noktaları: 53 → **60**
+- ADR: 10 → **17**
+- 500 kuralla sensör olayı: p50 7,09 ms → **0,11 ms**
+
 ## [1.1.0] — 2026-12-13 · "Kendini eleştiren sürüm"
 
 v1.0 tamamlandıktan sonra proje eleştirel gözle yeniden incelendi:
