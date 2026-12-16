@@ -99,6 +99,11 @@ class NotificationRequest(BaseModel):
     severity: Literal["info", "warning", "critical"] = "info"
 
 
+class PresenceRequest(BaseModel):
+    home: bool = Field(..., description="true = evde, false = dışarıda")
+    source: Literal["manual", "geofence", "wifi"] = "manual"
+
+
 class CreateUserRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=40)
     role: Literal["admin", "member", "guest"]

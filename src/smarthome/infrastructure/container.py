@@ -189,7 +189,7 @@ def build_container(
         security_mode=lambda: security.system.mode.value,
         clock=clock,
         scheduler=scheduler,
-        context_extras=lambda: {"is_dark": sun.is_dark()},
+        context_extras=lambda: {"is_dark": sun.is_dark(), "occupied": presence.occupied},
     )
     engine.start()
     scheduler.restore()  # yeniden başlatmadan önce kurulmuş gecikmeli eylemler

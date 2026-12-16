@@ -27,6 +27,7 @@ from smarthome.application.automation.specifications import (
     Condition,
     NotCondition,
     OrCondition,
+    PresenceCondition,
     SecurityModeCondition,
     SunCondition,
     TimeWindowCondition,
@@ -98,6 +99,10 @@ def parse_condition(data: dict | None) -> Condition:
         if data["sun"] not in ("dark", "light"):
             raise RuleParseError("Güneş koşulu 'dark' veya 'light' olmalı")
         return SunCondition(data["sun"])
+    if "presence" in data:
+        if data["presence"] not in ("home", "away"):
+            raise RuleParseError("Varlık koşulu 'home' veya 'away' olmalı")
+        return PresenceCondition(data["presence"])
     if "security_mode" in data:
         modes = data["security_mode"]
         modes = modes if isinstance(modes, list) else [modes]

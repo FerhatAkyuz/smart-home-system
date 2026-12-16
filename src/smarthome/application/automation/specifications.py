@@ -142,6 +142,22 @@ class SunCondition(Condition):
 
 
 @dataclass
+class PresenceCondition(Condition):
+    """``{"presence": "home"}`` (evde en az bir kişi var) veya ``"away"`` (ev boş)."""
+
+    state: str  # "home" | "away"
+
+    def is_satisfied_by(self, ctx: RuleContext) -> bool:
+        occupied = ctx.extras.get("occupied")
+        if occupied is None:
+            return False  # varlık bilgisi yoksa koşul sağlanmaz
+        return bool(occupied) == (self.state == "home")
+
+    def to_dict(self) -> dict:
+        return {"presence": self.state}
+
+
+@dataclass
 class AndCondition(Condition):
     parts: list[Condition]
 

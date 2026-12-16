@@ -81,6 +81,22 @@ async def reset_lockout(home: Home):
     return home.reset_security_lockout()
 
 
+# -------------------------------------------------------------------- varlık
+@router.get("/presence", tags=["Varlık"], summary="Evde kim var? (hane üyeleri)")
+async def presence_status(home: Home):
+    return home.presence_status()
+
+
+@router.post("/presence/me", tags=["Varlık"], summary="Kendi konumunu bildir (geofence/Wi-Fi/elle)")
+async def presence_me(body: s.PresenceRequest, home: Home):
+    return home.set_my_presence(home.user.id, body.home, body.source)
+
+
+@router.post("/presence/{user_id}", tags=["Varlık"], summary="Bir hane üyesinin durumunu düzelt (yönetici)")
+async def presence_set(user_id: str, body: s.PresenceRequest, home: Home):
+    return home.set_presence(user_id, body.home, body.source)
+
+
 @router.post("/security/pin", tags=["Güvenlik"], status_code=204)
 async def change_pin(body: s.ChangePinRequest, home: Home):
     home.change_security_pin(body.old_pin, body.new_pin)
