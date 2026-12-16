@@ -65,7 +65,7 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev,e2e]"
       - run: python -m playwright install --with-deps chromium
-      - name: Tarayıcı testleri (görsel kural oluşturucu)
+      - name: Tarayıcı testleri (kural oluşturucu + WCAG 2.1 AA erişilebilirlik)
         run: pytest tests/e2e -v
 
   docker:
