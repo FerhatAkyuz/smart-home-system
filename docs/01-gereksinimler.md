@@ -149,6 +149,7 @@ flowchart LR
 | FR-34 *(v1.2)* | Eşzamanlı düzenlemede kayıp güncelleme önlenmelidir. | Orta | `test_optimistic_locking.py` |
 | FR-35 *(v1.2)* | Yapılandırma yedeklenip doğrulanarak geri yüklenebilmelidir. | Orta | `test_backup.py` |
 | FR-36 *(v1.2)* | Kurallar JSON bilgisi gerektirmeden görsel olarak oluşturulabilmelidir. | Orta | `tests/e2e/` |
+| FR-37 *(v1.3)* | Sistem hane üyelerinin evde olup olmadığını izlemeli; ev boşalınca alarm otomatik kurulmalı, ilk gelende (alarm çalmıyorsa) kapanmalıdır. | Yüksek | `test_presence.py`, `test_presence_api.py` |
 
 ## 1.6 İşlevsel Olmayan Gereksinimler
 
