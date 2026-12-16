@@ -45,3 +45,19 @@ def test_booleans_are_strict(client, path, body):
         method = client.patch
     r = method(path, json=body, headers=ADMIN)
     assert r.status_code == 422, r.text
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("put", "/api/energy/budget", {"monthly_budget": "100"}),  # fuzz'ın nadiren ürettiği vaka
+        ("post", "/api/devices/light-salon/fade", {"to": "50", "duration_seconds": 10}),
+        ("post", "/api/devices/light-salon/fade", {"to": 50, "duration_seconds": "10"}),
+    ],
+)
+def test_numeric_strings_are_rejected(client, method, path, body):
+    assert getattr(client, method)(path, json=body, headers=ADMIN).status_code == 422
+
+
+def test_integers_are_still_valid_floats(client):
+    assert client.put("/api/energy/budget", json={"monthly_budget": 100}, headers=ADMIN).status_code == 200
