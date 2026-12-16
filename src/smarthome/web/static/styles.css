@@ -230,3 +230,9 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .vacation-plan .plan-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vacation-plan .plan-track { position: relative; height: 12px; border-radius: 6px; background: var(--line); }
 .vacation-plan .bar { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: #f5b342; }
+
+/* tablo (zamanda yolculuk) */
+.table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+.table caption { text-align: left; padding: 4px 0; }
+.table th, .table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.table th { font-weight: 600; color: var(--muted, #9aa4b2); }

@@ -506,12 +506,41 @@ function eventRow(e) {
 }
 
 async function renderHistory() {
+  if (!$("#time-travel-at").value) $("#time-travel-at").value = localInput(new Date(Date.now() - 15 * 60000));
   const [events, history] = await Promise.all([api("/api/events?limit=80"), api("/api/history?limit=50")]);
   $("#event-stream").innerHTML = events.map(eventRow).join("");
   $("#command-history").innerHTML = history.items.map((h) => `<li><span class="time">${fmtTime(h.executed_at)}</span>
     <span class="topic">${esc(h.actor)}</span><span>${esc(h.description)} ${h.undone ? "<i class='muted'>(geri alındı)</i>" : ""}</span></li>`).join("")
     || '<li class="muted">Henüz komut yok</li>';
 }
+
+// ---- zamanda yolculuk
+const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const fmtValue = (v) => typeof v === "boolean" ? (v ? "açık" : "kapalı") : v === null || v === undefined ? "–" : String(v);
+
+async function travelTo(at) {
+  const r = await attempt(() => api(`/api/time-travel?at=${encodeURIComponent(at)}`));
+  if (!r) return;
+  const when = new Date(r.at).toLocaleString("tr-TR");
+  const rows = r.changes.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.attribute)}</td>
+    <td><b>${esc(fmtValue(c.then))}</b></td><td>${esc(fmtValue(c.now))}</td></tr>`).join("");
+  $("#time-travel-result").innerHTML = `
+    <p>${when} · alarm: <b>${esc(SECURITY_LABELS[r.security_mode]?.[1] ?? r.security_mode)}</b> ·
+      enerji: <b>${esc(r.energy_mode)}</b> · ${r.events_reverted} olay geri sarıldı
+      ${r.complete ? "" : `<br><span class="error">⚠️ ${esc(r.note)}</span>`}</p>
+    ${rows ? `<table class="table"><caption class="muted">O andan bu yana değişenler</caption>
+      <thead><tr><th scope="col">Cihaz</th><th scope="col">Öznitelik</th><th scope="col">O an</th><th scope="col">Şimdi</th></tr></thead>
+      <tbody>${rows}</tbody></table>` : '<p class="muted">O andan bu yana hiçbir cihaz değişmemiş.</p>'}`;
+}
+
+$("#time-travel-form").onsubmit = (e) => { e.preventDefault(); travelTo($("#time-travel-at").value); };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tt]");
+  if (!b) return;
+  const at = localInput(new Date(Date.now() + Number(b.dataset.tt) * 60000));
+  $("#time-travel-at").value = at;
+  travelTo(at);
+});
 
 // ---- kullanıcılar
 async function renderUsers() {

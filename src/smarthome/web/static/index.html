@@ -242,6 +242,16 @@
 
       <section class="view hidden" id="view-events">
         <div class="card">
+          <h3>Zamanda Yolculuk <small class="muted">(olaylar ters oynatılarak)</small></h3>
+          <form id="time-travel-form" class="row wrap">
+            <label>Hangi an?<input type="datetime-local" id="time-travel-at" step="60" required></label>
+            <button type="button" class="ghost small" data-tt="-15">15 dk önce</button>
+            <button type="button" class="ghost small" data-tt="-60">1 saat önce</button>
+            <button type="submit">O ana git</button>
+          </form>
+          <div id="time-travel-result" aria-live="polite"></div>
+        </div>
+        <div class="card">
           <h3>Canlı Olay Akışı <small class="muted">(EventBus → WebSocket)</small></h3>
           <ul id="event-stream" class="event-list mono"></ul>
         </div>
