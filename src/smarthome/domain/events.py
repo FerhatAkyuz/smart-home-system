@@ -166,6 +166,29 @@ class DeviceHealthWarning(DomainEvent):
 
 
 @dataclass(frozen=True)
+class PresenceChanged(DomainEvent):
+    """Bir hane üyesi eve geldi (home=True) ya da evden ayrıldı."""
+
+    TOPIC: ClassVar[str] = "presence.changed"
+
+    user_id: str
+    name: str
+    home: bool
+    source: str = "manual"
+
+
+@dataclass(frozen=True)
+class HomeOccupancyChanged(DomainEvent):
+    """Ev tamamen boşaldı (occupied=False) ya da ilk kişi geldi."""
+
+    TOPIC: ClassVar[str] = "presence.occupancy_changed"
+
+    occupied: bool
+    residents_home: int
+    last_user_id: str | None = None
+
+
+@dataclass(frozen=True)
 class BackupRestored(DomainEvent):
     TOPIC: ClassVar[str] = "system.backup_restored"
 

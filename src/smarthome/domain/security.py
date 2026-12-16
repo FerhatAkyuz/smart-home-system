@@ -240,6 +240,31 @@ class SecuritySystem:
         self.last_alarm_reason = None
         self._state.disarm(self)
 
+    # ------------------------------------------------ güvenilir sistem aktörü
+    def system_arm_away(self) -> bool:
+        """PIN'siz kurulum — yalnızca uygulama içi otomasyon (son kişi çıktı) içindir.
+
+        Durum makinesinin kuralları aynen geçerlidir; geçersiz geçişte
+        (ör. alarm çalarken) hiçbir şey yapmaz ve ``False`` döner.
+        """
+        if self.mode != SecurityMode.DISARMED:
+            return False
+        self._state.arm_away(self)
+        return True
+
+    def system_disarm(self) -> bool:
+        """PIN'siz devre dışı bırakma — sadece ``ARMING`` veya ``ARMED_AWAY`` iken.
+
+        Alarm çalarken (PENDING/TRIGGERED) veya gece modunda (ARMED_HOME)
+        otomasyon alarmı kapatamaz; bu durumlarda insan PIN'i gerekir.
+        """
+        if self.mode not in (SecurityMode.ARMING, SecurityMode.ARMED_AWAY):
+            return False
+        if self.mode == SecurityMode.ARMING and getattr(self._state, "target", None) != SecurityMode.ARMED_AWAY:
+            return False
+        self._state.disarm(self)
+        return True
+
     def handle_sensor(self, sensor_type: str, active: bool, device_id: str | None = None) -> None:
         self._state.on_sensor(self, sensor_type, active, device_id)
 

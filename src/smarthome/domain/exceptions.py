@@ -116,3 +116,7 @@ class SceneNotFoundError(SmartHomeError):
 
 class UnknownDeviceTypeError(SmartHomeError):
     code = "UNKNOWN_DEVICE_TYPE"
+
+
+class ResidentNotFoundError(SmartHomeError):
+    code = "RESIDENT_NOT_FOUND"

@@ -75,5 +75,9 @@ class SecurityService:
         self._system.handle_sensor(event.device_type, bool(event.value), event.device_id)
         self._flush()
 
+    def flush(self) -> None:
+        """Durum makinesinin biriktirdiği olayları yayınlar (dış aktörler için)."""
+        self._flush()
+
     def _flush(self) -> None:
         self._bus.publish_all(self._system.pull_events())

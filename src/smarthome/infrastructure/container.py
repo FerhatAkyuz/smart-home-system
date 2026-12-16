@@ -38,6 +38,7 @@ from smarthome.application.ports import (
     RoomRepository,
     UserRepository,
 )
+from smarthome.application.presence import AutoArmPolicy, PresenceService
 from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
@@ -80,6 +81,8 @@ class Container:
     scheduler: Scheduler
     health: DeviceHealthMonitor
     backup: BackupService
+    presence: PresenceService | None = None
+    auto_arm: AutoArmPolicy | None = None
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -167,6 +170,8 @@ def build_container(
         energy_modes=lambda: [s["key"] for s in energy.strategies()],
     )
     rules = RuleService(store, validator)
+    presence = PresenceService(store, user_repo, bus, clock=clock)
+    auto_arm = AutoArmPolicy(security, bus, enabled=settings.auto_arm)
     health = DeviceHealthMonitor(devices, bus, clock=clock, sensor_timeout_seconds=settings.sensor_timeout_seconds)
     executor = ActionExecutor()
     executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
@@ -222,6 +227,7 @@ def build_container(
         backup,
         clock=clock,
         token_ttl_days=settings.token_ttl_days,
+        presence=presence,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -248,6 +254,8 @@ def build_container(
         scheduler,
         health,
         backup,
+        presence,
+        auto_arm,
         channels,
         database,
     )
@@ -257,4 +265,5 @@ def build_container(
         from smarthome.infrastructure.seed import seed_demo_home
 
         seed_demo_home(container)
+    presence.sync_residents()  # tohum kullanıcıları hane üyesi olur
     return container

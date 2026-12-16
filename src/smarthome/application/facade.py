@@ -26,6 +26,7 @@ from smarthome.application.event_log import EventLog
 from smarthome.application.health import DeviceHealthMonitor
 from smarthome.application.notifications import NotificationService
 from smarthome.application.ports import DeviceFactoryPort, UserRepository
+from smarthome.application.presence import PresenceService
 from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
@@ -58,8 +59,10 @@ class SmartHomeFacade:
         backup: BackupService,
         clock: Callable[[], datetime] = datetime.now,
         token_ttl_days: int = 90,
+        presence: PresenceService | None = None,
     ) -> None:
         self._clock = clock
+        self._presence = presence
         self.token_ttl_days = token_ttl_days
         self._backup = backup
         self._sun = sun
@@ -119,6 +122,7 @@ class SmartHomeFacade:
             raise InvalidValueError("Kendi hesabınızı iptal edemezsiniz")
         user.revoke()
         self._users.save(user)
+        self._sync_presence()
         return user.to_dict()
 
     # ================================================================ cihazlar
@@ -377,12 +381,36 @@ class SmartHomeFacade:
             raise InvalidValueError("Kullanıcı adı boş olamaz")
         user, token = User.create(secrets.token_hex(4), name.strip(), role_enum, expires_at=self._new_expiry())
         self._users.save(user)
+        self._sync_presence()
         return {**user.to_dict(), "token": token}  # düz metin anahtar YALNIZCA bir kez gösterilir
 
     @requires(Permission.MANAGE_USERS)
     def delete_user(self, user_id: str) -> None:
         if not self._users.delete(user_id):
             raise InvalidValueError(f"Kullanıcı bulunamadı: {user_id}")
+        self._sync_presence()
+
+    # ================================================================= varlık
+    def _presence_service(self) -> PresenceService:
+        if self._presence is None:
+            raise InvalidValueError("Varlık takibi etkin değil")
+        return self._presence
+
+    def _sync_presence(self) -> None:
+        if self._presence is not None:
+            self._presence.sync_residents()
+
+    def presence_status(self) -> dict:
+        return self._presence_service().status()
+
+    def set_my_presence(self, user_id: str, home: bool, source: str = "manual") -> dict:
+        """Kullanıcı kendi konumunu bildirir (telefon geofence'i, Wi-Fi...)."""
+        return self._presence_service().set(user_id, home, source)
+
+    @requires(Permission.MANAGE_USERS)
+    def set_presence(self, user_id: str, home: bool, source: str = "manual") -> dict:
+        """Yönetici başka bir hane üyesinin durumunu düzeltir."""
+        return self._presence_service().set(user_id, home, source)
 
     # ============================================================== yedekleme
     @requires(Permission.MANAGE_USERS)
@@ -414,4 +442,5 @@ class SmartHomeFacade:
             "sun": self._sun.status(),
             "active_rules": sum(1 for r in self._rules.list() if r.enabled),
             "scene_count": len(self._scenes.list()),
+            "presence": self._presence.status() if self._presence else None,
         }

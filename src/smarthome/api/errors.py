@@ -17,6 +17,7 @@ STATUS_BY_ERROR: list[tuple[type[ex.SmartHomeError], int]] = [
     (ex.RoomNotFoundError, 404),
     (ex.RuleNotFoundError, 404),
     (ex.SceneNotFoundError, 404),
+    (ex.ResidentNotFoundError, 404),
     (ex.DeviceOfflineError, 409),
     (ex.InvalidTransitionError, 409),
     (ex.NothingToUndoError, 409),
