@@ -153,6 +153,7 @@ flowchart LR
 | FR-38 *(v1.3)* | Tatil modunda ışıklar her akşam farklı ama tutarlı bir planla yakılıp söndürülmeli, elle yakılan ışıklara dokunulmamalıdır. | Orta | `test_vacation.py`, `test_vacation_api.py` |
 | FR-39 *(v1.3)* | Sayısal öznitelikler belirli sürede yumuşak geçişle değiştirilebilmeli; geçiş elle müdahalede iptal olmalı ve yeniden başlatmada sürmelidir. | Orta | `test_transitions.py`, `test_transitions_api.py` |
 | FR-40 *(v1.3)* | Evin geçmiş bir andaki durumu (cihazlar, alarm/enerji modu, varlık) sorgulanabilmeli; geçmiş eksikse bu açıkça belirtilmelidir. | Orta | `test_time_travel.py`, `test_time_travel_api.py` |
+| FR-41 *(v1.3)* | Her değiştirici işlem, yetkisiz denemeler ve hatalar dahil, kullanıcı ve sonuç bilgisiyle kalıcı olarak kaydedilmeli; gizli değerler maskelenmelidir. | Yüksek | `test_audit.py`, `test_audit_api.py` |
 
 ## 1.6 İşlevsel Olmayan Gereksinimler
 
