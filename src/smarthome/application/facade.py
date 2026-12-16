@@ -31,6 +31,7 @@ from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.application.sun import SunService
+from smarthome.application.vacation import VacationService
 from smarthome.domain.devices.base import Device
 from smarthome.domain.exceptions import AuthenticationError, InvalidValueError
 from smarthome.domain.home import build_home_tree
@@ -60,7 +61,9 @@ class SmartHomeFacade:
         clock: Callable[[], datetime] = datetime.now,
         token_ttl_days: int = 90,
         presence: PresenceService | None = None,
+        vacation: VacationService | None = None,
     ) -> None:
+        self._vacation = vacation
         self._clock = clock
         self._presence = presence
         self.token_ttl_days = token_ttl_days
@@ -412,6 +415,26 @@ class SmartHomeFacade:
         """Yönetici başka bir hane üyesinin durumunu düzeltir."""
         return self._presence_service().set(user_id, home, source)
 
+    # ============================================================ tatil modu
+    def _vacation_service(self) -> VacationService:
+        if self._vacation is None:
+            raise InvalidValueError("Tatil modu etkin değil")
+        return self._vacation
+
+    def vacation_status(self) -> dict:
+        return {**self._vacation_service().status(), "plan": self._vacation_service().plan()}
+
+    @requires(Permission.MANAGE_SECURITY)
+    def configure_vacation(
+        self,
+        enabled: bool,
+        end: str | None = None,
+        lights: list[str] | None = None,
+        only_when_away: bool | None = None,
+    ) -> dict:
+        self._vacation_service().configure(enabled, end=end, lights=lights, only_when_away=only_when_away)
+        return self.vacation_status()
+
     # ============================================================== yedekleme
     @requires(Permission.MANAGE_USERS)
     def export_backup(self) -> dict:
@@ -443,4 +466,5 @@ class SmartHomeFacade:
             "active_rules": sum(1 for r in self._rules.list() if r.enabled),
             "scene_count": len(self._scenes.list()),
             "presence": self._presence.status() if self._presence else None,
+            "vacation": self._vacation.enabled if self._vacation else False,
         }

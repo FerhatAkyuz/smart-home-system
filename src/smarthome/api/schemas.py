@@ -104,6 +104,13 @@ class PresenceRequest(BaseModel):
     source: Literal["manual", "geofence", "wifi"] = "manual"
 
 
+class VacationRequest(BaseModel):
+    enabled: bool
+    end: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", examples=["23:30"])
+    lights: list[str] | None = Field(None, description="Boş/verilmezse tüm ışıklar")
+    only_when_away: bool | None = None
+
+
 class CreateUserRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=40)
     role: Literal["admin", "member", "guest"]

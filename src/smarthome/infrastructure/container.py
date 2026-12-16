@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService, RuleValidator
 from smarthome.application.backup import BackupService
@@ -43,6 +43,7 @@ from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.application.sun import SunService
+from smarthome.application.vacation import VacationService
 from smarthome.domain.security import SecuritySystem
 from smarthome.infrastructure.channels import email_channel, push_channel, sms_channel
 from smarthome.infrastructure.config import SettingsData
@@ -83,6 +84,7 @@ class Container:
     backup: BackupService
     presence: PresenceService | None = None
     auto_arm: AutoArmPolicy | None = None
+    vacation: VacationService | None = None
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -172,6 +174,14 @@ def build_container(
     rules = RuleService(store, validator)
     presence = PresenceService(store, user_repo, bus, clock=clock)
     auto_arm = AutoArmPolicy(security, bus, enabled=settings.auto_arm)
+
+    def sunset_minute(day: str) -> int | None:
+        sunset = sun.times(date.fromisoformat(day)).sunset
+        return sunset.hour * 60 + sunset.minute if sunset else None
+
+    vacation = VacationService(
+        devices, store, bus, occupied=lambda: presence.occupied, clock=clock, sunset_minute=sunset_minute
+    )
     health = DeviceHealthMonitor(devices, bus, clock=clock, sensor_timeout_seconds=settings.sensor_timeout_seconds)
     executor = ActionExecutor()
     executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
@@ -228,6 +238,7 @@ def build_container(
         clock=clock,
         token_ttl_days=settings.token_ttl_days,
         presence=presence,
+        vacation=vacation,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -256,6 +267,7 @@ def build_container(
         backup,
         presence,
         auto_arm,
+        vacation,
         channels,
         database,
     )

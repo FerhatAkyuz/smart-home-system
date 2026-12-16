@@ -97,6 +97,17 @@ async def presence_set(user_id: str, body: s.PresenceRequest, home: Home):
     return home.set_presence(user_id, body.home, body.source)
 
 
+# ---------------------------------------------------------------- tatil modu
+@router.get("/vacation", tags=["Varlık"], summary="Tatil modu ve bu akşamın ışık planı")
+async def vacation_status(home: Home):
+    return home.vacation_status()
+
+
+@router.put("/vacation", tags=["Varlık"], summary="Tatil modunu aç/kapat (varlık simülasyonu)")
+async def vacation_configure(body: s.VacationRequest, home: Home):
+    return home.configure_vacation(body.enabled, end=body.end, lights=body.lights, only_when_away=body.only_when_away)
+
+
 @router.post("/security/pin", tags=["Güvenlik"], status_code=204)
 async def change_pin(body: s.ChangePinRequest, home: Home):
     home.change_security_pin(body.old_pin, body.new_pin)
