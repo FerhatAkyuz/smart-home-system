@@ -60,17 +60,24 @@ class EnergyMeter:
             dt = min((now - self._last_time).total_seconds(), self.max_gap_seconds)
             if dt > 0:
                 today = now.date().isoformat()
-                if today != self.day:  # gece yarısı
+                if today != self.day:  # gece yarısı: aralığı ikiye böl
+                    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+                    before = min(max((midnight - self._last_time).total_seconds(), 0.0), dt)
+                    self._accumulate(before)
                     self._close_day()
                     self.day = today
-                for device_id, watts in self._last_power.items():
-                    wh = watts * dt / 3600
-                    self.today_wh[device_id] += wh
-                    self.total_wh[device_id] += wh
+                    dt -= before
+                self._accumulate(dt)
         self._last_power = {d.id: d.power_consumption_watts() for d in self._devices.list()}
         self._last_time = now
         if self._last_persist is None or (now - self._last_persist).total_seconds() >= self.persist_every_seconds:
             self.persist()
+
+    def _accumulate(self, seconds: float) -> None:
+        for device_id, watts in self._last_power.items():
+            wh = watts * seconds / 3600
+            self.today_wh[device_id] += wh
+            self.total_wh[device_id] += wh
 
     def _close_day(self) -> None:
         self.daily_kwh[self.day] = round(self.today_kwh(), 4)

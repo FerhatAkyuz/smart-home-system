@@ -60,12 +60,15 @@ class TestEnergyMeter:
         meter.update()
         before_midnight = meter.today_kwh()
         assert before_midnight > 0
+        prev_w = sum(d.power_consumption_watts() for d in env.devices.list())  # aralık boyunca geçerli güç
         clock.advance(3600)  # uyku: 1 saatlik boşluk → en fazla 30 sn sayılır, gün değişti
         meter.update()
         assert meter.day == "2026-12-14"
-        total_w = sum(d.power_consumption_watts() for d in env.devices.list())
-        assert meter.today_kwh() == pytest.approx(total_w * 30 / 3600 / 1000, rel=1e-6)
-        assert meter.total_kwh() == pytest.approx(before_midnight + meter.today_kwh())
+        # 30 sn'lik üst sınır gece yarısında bölünür: 5 sn eski güne, 25 sn yeni güne
+        assert meter.today_kwh() == pytest.approx(prev_w * 25 / 3600 / 1000, rel=1e-6)
+        # geçmiş 4 haneye yuvarlanır
+        assert meter.daily_kwh["2026-12-13"] == pytest.approx(before_midnight + prev_w * 5 / 3600 / 1000, abs=1e-4)
+        assert meter.total_kwh() == pytest.approx(before_midnight + prev_w * 5 / 3600 / 1000 + meter.today_kwh())
 
     def test_persists_and_restores(self, env):
         store, clock = InMemoryKeyValueStore(), Clock()
