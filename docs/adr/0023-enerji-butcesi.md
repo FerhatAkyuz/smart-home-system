@@ -5,7 +5,7 @@
 
 ## Bağlam
 
-Enerji sayacı (ADR-0011) bugünkü ve toplam kWh'i ölçüyordu ama kullanıcının
+Enerji sayacı (ADR-0008) bugünkü ve toplam kWh'i ölçüyordu ama kullanıcının
 asıl sorusu "bu ay faturam ne olacak, hedefimi aşacak mıyım?" idi. Aşım ancak
 fatura gelince fark ediliyordu.
 

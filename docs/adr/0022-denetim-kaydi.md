@@ -13,7 +13,7 @@ geçmiş kayboluyordu.
 ## Karar
 
 1. **Tek geçiş noktası: `AuthorizationProxy`.** API yalnızca proxy'yi gördüğü
-   için (ADR-0005) denetim burada yapılırsa hiçbir işlem kayıttan kaçamaz.
+   için (mimari uygunluk testi, kural 5) denetim burada yapılırsa hiçbir işlem kayıttan kaçamaz.
    İzni `VIEW` olmayan her çağrı ve kendi kendine hizmet eden değiştirici
    işlemler (`set_my_presence`, `rotate_own_token`) kaydedilir.
 2. **Üç sonuç:** `ok`, `denied` (yetkisiz deneme), `error` (ör. hatalı PIN).

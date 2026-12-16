@@ -176,4 +176,5 @@ flowchart LR
 | NFR-13 *(v1.2)* | **Güvenilirlik** | Ağ hatasında yeniden denenen istekler tekrar çalışmamalıdır. | `Idempotency-Key` middleware |
 | NFR-14 *(v1.2)* | **Güvenlik** | Erişim anahtarlarının ömrü sınırlı olmalı, anahtar iptal edilebilmelidir. | Süre sonu, yenileme, iptal (ADR-0016) |
 | NFR-15 *(v1.3)* | **Sağlamlık** | Şemaya uyan hiçbir istek 5xx üretmemeli, şemayı ihlal eden istekler 4xx ile reddedilmelidir. | Schemathesis pozitif+negatif mod, `tests/fuzz/` (ADR-0024) |
+| NFR-16 *(v1.3)* | **Güvenlik** | Çalışma zamanı bağımlılıkları sabit sürüm ve özetle kilitlenmeli, bilinen açıklar her değişiklikte taranmalı, SBOM üretilmelidir. | `requirements.lock`, `pip-audit`, CycloneDX, Dependabot (ADR-0027) |
 | NFR-12 *(v1.1)* | **Sürdürülebilirlik** | Mimari kurallar ve kod kalitesi otomatik denetlenmelidir. | AST mimari testleri, ruff, mypy, pre-commit, CI lint işi |

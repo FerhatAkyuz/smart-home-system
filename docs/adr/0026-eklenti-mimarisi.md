@@ -5,7 +5,7 @@
 
 ## Bağlam
 
-Factory + Registry deseni (ADR-0002) yeni satıcı adaptörü eklemeyi
+Factory + Registry deseni (`docs/03-tasarim-desenleri.md`) yeni satıcı adaptörü eklemeyi
 kolaylaştırıyordu, ama **yeni bir cihaz türü** eklemek hâlâ çekirdeği
 değiştirmeyi gerektiriyordu: `DeviceType` kapalı bir `Enum`'du ve fabrika her
 türü `DeviceType(x)` ile doğruluyordu. Açık/Kapalı ilkesi yalnızca yarı
