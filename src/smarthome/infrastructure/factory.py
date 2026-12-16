@@ -17,6 +17,7 @@ from smarthome.domain.devices import (
     Camera,
     ContactSensor,
     Device,
+    DeviceKind,
     DeviceType,
     DoorLock,
     Light,
@@ -33,18 +34,27 @@ from smarthome.infrastructure.vendors.thermoco import ThermoCoThermostatAdapter
 GENERIC = "generic"
 
 
+def _type_key(device_type: DeviceKind | str) -> str:
+    return device_type.value if isinstance(device_type, DeviceKind) else str(device_type)
+
+
 class DeviceFactory(DeviceFactoryPort):
     def __init__(self) -> None:
         self._registry: dict[tuple[str, str], type[Device]] = {}
 
-    def register(self, device_type: DeviceType | str, cls: type[Device], vendor: str = GENERIC) -> None:
-        self._registry[(DeviceType(device_type).value, vendor)] = cls
+    def register(self, device_type: DeviceKind | str, cls: type[Device], vendor: str = GENERIC) -> None:
+        self._registry[(_type_key(device_type), vendor)] = cls
+
+    def is_registered(self, device_type: DeviceKind | str, vendor: str = GENERIC) -> bool:
+        return (_type_key(device_type), vendor) in self._registry
+
+    def types(self) -> set[str]:
+        return {t for t, _ in self._registry}
 
     def _resolve(self, device_type: str, vendor: str) -> type[Device]:
-        try:
-            dtype = DeviceType(device_type).value
-        except ValueError:
-            raise UnknownDeviceTypeError(f"Bilinmeyen cihaz tipi: {device_type}") from None
+        dtype = _type_key(device_type)
+        if dtype not in self.types():
+            raise UnknownDeviceTypeError(f"Bilinmeyen cihaz tipi: {device_type}")
         cls = self._registry.get((dtype, vendor))
         if cls is None:
             raise UnknownDeviceTypeError(f"'{vendor}' satıcısı için '{device_type}' desteklenmiyor")

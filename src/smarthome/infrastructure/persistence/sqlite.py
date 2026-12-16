@@ -24,6 +24,7 @@ from smarthome.application.ports import (
     UserRepository,
 )
 from smarthome.domain.devices.base import Device
+from smarthome.domain.exceptions import UnknownDeviceTypeError
 from smarthome.domain.home import Room
 from smarthome.domain.users import Role, User, hash_token
 from smarthome.infrastructure.factory import DeviceFactory
@@ -113,8 +114,16 @@ class SQLiteDeviceRepository(DeviceRepository):
         self._db = db
         self._factory = factory
         self._identity_map: dict[str, Device] = {}
+        #: Türü artık bilinmeyen cihazlar (ör. eklentisi kaldırılmış). Satır silinmez:
+        #: eklenti yeniden kurulunca cihaz durumuyla birlikte geri gelir.
+        self.dormant: list[dict] = []
         for row in db.query("SELECT * FROM devices"):
-            device = factory.from_record({**dict(row), "state": json.loads(row["state"])})
+            record = {**dict(row), "state": json.loads(row["state"])}
+            try:
+                device = factory.from_record(record)
+            except UnknownDeviceTypeError:
+                self.dormant.append({"id": record["id"], "type": record["type"], "name": record["name"]})
+                continue
             self._identity_map[device.id] = device
 
     def get(self, entity_id: str) -> Device | None:

@@ -39,7 +39,22 @@ from smarthome.domain.exceptions import (
 )
 
 
-class DeviceType(str, Enum):
+class DeviceKind(str, Enum):
+    """Cihaz türlerinin **açık uçlu** tabanı (üyesiz Enum).
+
+    v1.2'ye kadar ``DeviceType`` kapalı bir listeydi: yeni bir tür eklemek
+    çekirdek kodu değiştirmeyi gerektiriyordu (Açık/Kapalı ilkesi ihlali).
+    Üyesiz bir Enum'dan türetilebildiği için eklentiler kendi türlerini
+    tanımlar ve çekirdeğe dokunmadan kaydeder::
+
+        class AirKind(DeviceKind):
+            AIR_PURIFIER = "air_purifier"
+    """
+
+
+class DeviceType(DeviceKind):
+    """Çekirdekte yerleşik cihaz türleri."""
+
     LIGHT = "light"
     THERMOSTAT = "thermostat"
     DOOR_LOCK = "door_lock"
@@ -102,7 +117,7 @@ class AttributeSpec:
 class Device(HomeComponent, ABC):
     """Tüm akıllı cihazların soyut temel sınıfı."""
 
-    TYPE: ClassVar[DeviceType]
+    TYPE: ClassVar[DeviceKind]
     CAPABILITIES: ClassVar[frozenset[Capability]] = frozenset()
     ATTRIBUTES: ClassVar[dict[str, AttributeSpec]] = {}
 
@@ -138,7 +153,7 @@ class Device(HomeComponent, ABC):
         return self._id
 
     @property
-    def type(self) -> DeviceType:
+    def type(self) -> DeviceKind:
         return self.TYPE
 
     @property

@@ -25,6 +25,11 @@ async def device_catalog(home: Home):
     return home.device_catalog()
 
 
+@router.get("/plugins", summary="Yüklü eklentiler (entry point / SMARTHOME_PLUGINS) ve durumları")
+async def list_plugins(home: Home):
+    return home.list_plugins()
+
+
 @router.get("/devices/health", summary="Cihaz sağlığı: son görülme, pil, durum")
 async def device_health(home: Home):
     return home.device_health()

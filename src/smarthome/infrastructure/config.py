@@ -62,6 +62,7 @@ class SettingsData:
     sensor_timeout_seconds: int = 180
     token_ttl_days: int = 90
     auto_arm: bool = True  # son kişi çıkınca alarmı kur, ilk gelende kapat
+    plugins: str = ""  # "modül:register,..." — kurulu entry point'lere ek olarak
     latitude: float = 41.0082  # İstanbul
     longitude: float = 28.9784
     utc_offset_hours: float | None = None  # None → sistemin yerel saat dilimi
@@ -83,6 +84,7 @@ class SettingsData:
             sensor_timeout_seconds=int(env.get("SMARTHOME_SENSOR_TIMEOUT", cls.sensor_timeout_seconds)),
             token_ttl_days=int(env.get("SMARTHOME_TOKEN_TTL_DAYS", cls.token_ttl_days)),
             auto_arm=_bool(env.get("SMARTHOME_AUTO_ARM", "1")),
+            plugins=env.get("SMARTHOME_PLUGINS", ""),
             latitude=float(env.get("SMARTHOME_LATITUDE", cls.latitude)),
             longitude=float(env.get("SMARTHOME_LONGITUDE", cls.longitude)),
             utc_offset_hours=float(env["SMARTHOME_UTC_OFFSET"]) if env.get("SMARTHOME_UTC_OFFSET") else None,

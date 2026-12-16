@@ -70,7 +70,11 @@ class SmartHomeFacade:
         time_travel: TimeTravelService | None = None,
         audit: AuditTrail | None = None,
         budget: EnergyBudgetService | None = None,
+        plugins: Callable[[], list[dict]] = list,
+        dormant_devices: Callable[[], list[dict]] = list,
     ) -> None:
+        self._plugins = plugins
+        self._dormant_devices = dormant_devices
         self._budget = budget
         self._audit = audit
         self._time_travel = time_travel
@@ -426,6 +430,11 @@ class SmartHomeFacade:
     def set_presence(self, user_id: str, home: bool, source: str = "manual") -> dict:
         """Yönetici başka bir hane üyesinin durumunu düzeltir."""
         return self._presence_service().set(user_id, home, source)
+
+    # ============================================================== eklentiler
+    def list_plugins(self) -> dict:
+        """Yüklenen eklentiler, sağladıkları türler ve türü bilinmeyen (uykudaki) cihazlar."""
+        return {"plugins": self._plugins(), "dormant_devices": self._dormant_devices()}
 
     # ========================================================= enerji bütçesi
     def _budget_service(self) -> EnergyBudgetService:

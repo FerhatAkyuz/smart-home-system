@@ -60,6 +60,7 @@ from smarthome.infrastructure.persistence.memory import (
     InMemoryRoomRepository,
     InMemoryUserRepository,
 )
+from smarthome.infrastructure.plugins import PluginInfo, load_plugins
 from smarthome.infrastructure.simulation import HomeSimulator
 
 
@@ -94,6 +95,7 @@ class Container:
     time_travel: TimeTravelService | None = None
     audit: AuditTrail | None = None
     budget: EnergyBudgetService | None = None
+    plugins: list[PluginInfo] = field(default_factory=list)
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -121,6 +123,7 @@ def build_container(
     settings = settings or SettingsData()
     bus = EventBus()
     factory = default_factory()
+    plugins = load_plugins(factory, settings.plugins.split(","))  # depolar cihazları yüklemeden önce
 
     database = None
     if settings.db_path:
@@ -297,6 +300,8 @@ def build_container(
         time_travel=time_travel,
         audit=audit,
         budget=budget,
+        plugins=lambda: [p.to_dict() for p in plugins],
+        dormant_devices=lambda: getattr(device_repo, "dormant", []),
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -330,6 +335,7 @@ def build_container(
         time_travel,
         audit,
         budget,
+        plugins,
         channels,
         database,
     )
