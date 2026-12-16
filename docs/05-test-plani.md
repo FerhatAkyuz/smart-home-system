@@ -3,12 +3,13 @@
 ## 5.1 Strateji — Test Piramidi
 
 ```
-                 ▲    Tarayıcı (Playwright)                    2 test   tests/e2e/
-                ▲▲▲   Performans gerileme                      6 test   tests/performance/
-               ▲▲▲▲▲  Uçtan uca + entegrasyon                 55 test   tests/integration/
-              ▲▲▲▲▲▲  Özellik tabanlı (Hypothesis)            11 test   tests/property/
-             ▲▲▲▲▲▲▲  Mimari uygunluk (AST)                    9 test   tests/architecture/
-           ▲▲▲▲▲▲▲▲▲▲ Birim                                  200 test   tests/unit/
+                  ▲    Tarayıcı (Playwright + axe-core)        16 test   tests/e2e/
+                 ▲▲▲   Performans gerileme                      6 test   tests/performance/
+                ▲▲▲▲   API sözleşme fuzzing'i (Schemathesis)  122 test   tests/fuzz/
+               ▲▲▲▲▲   Uçtan uca + entegrasyon                114 test   tests/integration/
+              ▲▲▲▲▲▲   Özellik tabanlı (Hypothesis)            12 test   tests/property/
+             ▲▲▲▲▲▲▲   Mimari + tedarik zinciri uygunluk       14 test   tests/architecture/
+           ▲▲▲▲▲▲▲▲▲▲  Birim                                  275 test   tests/unit/
 ```
 
 * **Birim testleri** framework başlatmaz; domain ve uygulama katmanı bellek
@@ -20,6 +21,12 @@
   kuralını AST analiziyle zorunlu kılar.
 * **Uçtan uca testler** FastAPI `TestClient` ile gerçek HTTP ve WebSocket
   trafiği üzerinden çalışır.
+* **Sözleşme fuzzing'i (v1.3)** OpenAPI şemasındaki her işleme şemaya uyan
+  ve şemayı bilerek ihlal eden girdiler gönderir (ADR-0024).
+* **Erişilebilirlik (v1.3)** her sayfada axe-core ile WCAG 2.1 AA taraması ve
+  yalnızca klavyeyle gezinme senaryoları (ADR-0025).
+* **Saat dilimi bağımsızlığı (v1.3):** CI matrisi testleri UTC ve UTC+14'te
+  koşar; güneşe bağlı testler konumun saat dilimini açıkça sabitler.
 
 ## 5.2 Çalıştırma
 
@@ -28,6 +35,8 @@ pip install -e ".[dev]"
 pytest                                   # tüm testler
 pytest --cov=smarthome --cov-report=term-missing
 pytest tests/unit/test_devices.py -k thermostat -v
+SMARTHOME_FUZZ_EXAMPLES=50 pytest tests/fuzz -o addopts=""   # = make fuzz
+TZ=Pacific/Kiritimati pytest                                 # saat dilimi bağımsızlığı
 ```
 
 ## 5.3 Kapsama Özeti
@@ -38,11 +47,22 @@ pytest tests/unit/test_devices.py -k thermostat -v
 | application | %99 |
 | infrastructure | %97 |
 | api | %98 |
-| **Toplam** | **%98** (283 test) |
+| **Toplam** | **%98** (559 test; 548 geçti, 11 negatif-mod fuzz testi şeması ihlal edilemediği için atlandı) |
 
-Ek kalite kapıları (CI): `ruff check`, `ruff format --check`, `mypy` (hatasız), ayrı e2e işi (Playwright).
+Ek kalite kapıları (CI): `ruff check`, `ruff format --check`, `mypy` (hatasız), ayrı e2e işi (Playwright + axe-core), ayrı fuzz işi, `supply-chain` işi (pip-audit + SBOM).
 
 **Özellik tabanlı testlerin bulduğu hatalar (v1.2):** açık ama %0 lamba; geri almanın cihaz kancası yan etkisini geri almaması; geri almanın kendi yan etkisinden doğan sahte çakışma. Ayrıntı: ADR-0017.
+
+**v1.3'te testlerin bulduğu hatalar:**
+
+| Test türü | Bulunan hata |
+|---|---|
+| Birim (bütçe) | Gece yarısını aşan enerji ölçüm aralığının tamamı yeni güne yazılıyordu |
+| Fuzz (negatif mod) | Tarih parametreleri Unix zamanı sayısını, boolean alanlar `1`/`"true"`'yu, sayısal alanlar `"100"` metnini kabul ediyordu |
+| axe-core + klavye | 38 WCAG ihlali; menü klavyeyle hiç kullanılamıyordu |
+| Entegrasyon (eklenti) | Türü bilinmeyen SQLite cihazı açılışı çökertiyordu |
+| Elle tarayıcı denemesi | Bütçe kutusu `step=10` yüzünden 750 gibi tutarları reddediyordu |
+| CI (UTC) | Güneşe bağlı testler makinenin saat dilimine bağımlıydı |
 
 ## 5.4 Test Senaryoları (seçme)
 
@@ -88,9 +108,34 @@ Ek kalite kapıları (CI): `ruff check`, `ruff format --check`, `mypy` (hatasız
 | T-38 | Rastgele komut dizisi tamamen geri alınır | Cihaz başlangıç durumuna döner (Hypothesis) | `test_undoing_everything_restores_initial_state` |
 | T-39 | 500 kuralla sensör olayı | p95 < 5 ms | `test_rule_engine_scales_with_relevant_rules_not_all_rules` |
 | T-40 | Görsel oluşturucuyla kural kaydı (tarayıcı) | Sunucudaki kural beklenen JSON | `test_builder_creates_sensor_rule_with_conditions_and_delay` |
+| T-41 | Son kişi evden çıkar | Alarm PIN'siz ARMED_AWAY'e geçer (çıkış gecikmesine uyarak) | `test_everyone_leaving_arms_alarm_and_arrival_disarms` |
+| T-42 | Alarm çalarken biri eve gelir | Alarm susmaz, PIN gerekir | `test_arrival_does_not_silence_a_ringing_alarm` |
+| T-43 | Tatil planı: rastgele gün/pencere | Pencere dışına taşmaz, çakışmaz, ev asla tamamen karanlık değil (Hypothesis) | `test_vacation_plan_is_inside_window_and_never_overlaps` |
+| T-44 | Tatil modunda elle yakılan ışık | Plan bitince söndürülmez | `test_manual_light_is_never_switched_off` |
+| T-45 | Uyandırma kuralı 06:45 | Yatak odası ışığı %1'den 15 dk'da %100'e çıkar | `test_seeded_wake_up_rule_fades_bedroom_light` |
+| T-46 | Geçiş sırasında kullanıcı ışığı kısar | Geçiş iptal edilir, kullanıcının değeri korunur | `test_manual_change_cancels` |
+| T-47 | Rastgele komut dizisinde her ara an | Zamanda yolculuk o anı birebir kurar (Hypothesis) | `test_property_every_past_snapshot_is_recovered` |
+| T-48 | Budanmış geçmişe yolculuk | Sonuç `complete: false` + açıklama | `test_incomplete_when_history_was_pruned` |
+| T-49 | Misafir kural silmeye çalışır | 403 ve denetim kaydında hedefiyle birlikte `denied` | `test_actions_are_logged_with_actor_and_outcome` |
+| T-50 | PIN içeren işlem denetlenir | Kayıtta PIN `***` | `test_proxy_records_success_denial_and_error` |
+| T-51 | Tahmin bütçeyi aşacak | Gerçek aşımdan önce `warning`, ayda bir kez bildirim | `test_alert_once_per_level_and_auto_eco` |
+| T-52 | Şemaya uyan rastgele istek (75 işlem) | Asla 5xx | `test_valid_input_never_causes_server_error` |
+| T-53 | Şemayı ihlal eden istek | 4xx ile reddedilir | `test_invalid_input_is_rejected` |
+| T-54 | 10 sayfada axe-core taraması | Sıfır WCAG 2.1 AA ihlali | `test_every_view_has_no_wcag_violations` |
+| T-55 | Yalnızca klavyeyle menüde gezinme | Tab + Enter ile sayfa açılır, odak başlığa geçer | `test_menu_is_reachable_and_usable_with_keyboard_only` |
+| T-56 | Yarıda patlayan eklenti | Hiçbir tür kaydedilmez, diğer eklentiler çalışır | `test_registration_is_atomic`, `test_bad_plugins_are_isolated` |
+| T-57 | Eklenti kaldırılır, sonra geri kurulur | Cihaz uykuya geçer, sonra durumuyla döner | `test_removed_plugin_leaves_device_dormant_not_crashing` |
+| T-58 | Kilit dosyası ↔ pyproject.toml | Her bağımlılık kilitli, hash'li, kısıtı karşılıyor | `test_every_runtime_dependency_is_pinned_and_satisfies_pyproject` |
 
 ## 5.5 Sürekli Entegrasyon
 
-Her `push` ve `pull request`'te GitHub Actions; önce lint işi (ruff, mypy),
-sonra Python 3.11, 3.12 ve 3.13 üzerinde testleri ve kapsama raporunu çalıştırır
-(`.github/workflows/ci.yml`).
+Her `push` ve `pull request`'te GitHub Actions (`.github/workflows/ci.yml`):
+
+| İş | Ne yapar? |
+|---|---|
+| `lint` | ruff check, ruff format --check, mypy |
+| `test` | Python 3.11 / 3.12 / 3.13 × UTC, ayrıca 3.13 × UTC+14; kapsama ≥ %90 |
+| `fuzz` | İşlem başına 50 örnekle Schemathesis (≈ 4000 istek) |
+| `supply-chain` | pip-audit (çalışma + geliştirme), CycloneDX SBOM artefaktı |
+| `e2e` | Playwright: kural oluşturucu + erişilebilirlik (axe-core) |
+| `docker` | İmaj derleme (hash doğrulamalı kurulum) + sağlık kontrolü |

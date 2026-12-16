@@ -1,6 +1,6 @@
 # 3. Tasarım Desenleri Kataloğu
 
-Projede **18 GoF deseni** ve **8 kurumsal/mimari desen** kullanılmıştır.
+Projede **18 GoF deseni** ve **10 kurumsal/mimari desen** kullanılmıştır.
 Her desen gerçek bir problemi çözmek için seçilmiştir; aşağıda her biri
 için *problem → çözüm → kodda nerede → nasıl test edildi* verilmiştir.
 
@@ -32,6 +32,8 @@ için *problem → çözüm → kodda nerede → nasıl test edildi* verilmişti
 | 24 | DTO | Kurumsal | `api/schemas.py` |
 | 25 | Memento *(v1.2)* | Davranışsal | `SetAttributeCommand` (yan etkili geri alma), `BackupService` |
 | 26 | Optimistic Offline Lock *(v1.2)* | Kurumsal (PoEAA) | `Device.version`, `ETag`/`If-Match` |
+| 27 | Plugin / Microkernel *(v1.3)* | Mimari | `infrastructure/plugins.py`, `DeviceKind`, `examples/plugins/` |
+| 28 | Zamansal Sorgu — olay günlüğünü ters oynatma *(v1.3)* | Mimari (Event Sourcing) | `application/time_travel.py` |
 
 ---
 
@@ -416,3 +418,33 @@ arada değişiklik olduysa 412 döner. Kötümser kilidin aksine kimse beklemez.
 
 `api/schemas.py`'deki Pydantic modelleri yalnızca **şekil** doğrular; iş
 kuralları domain'de kalır. Böylece REST dışı istemciler de aynı korumayı alır.
+
+### 27. Plugin / Microkernel (v1.3)
+
+**Problem:** Factory + Registry yeni satıcı adaptörü eklemeyi kolaylaştırıyordu
+ama yeni bir *cihaz türü* için hâlâ çekirdekteki kapalı `DeviceType` Enum'u
+değişmeliydi.
+**Çözüm:** Çekirdek küçük bir mikroçekirdek gibi davranır; türler dışarıdan
+eklenir. `DeviceKind` üyesiz bir taban Enum'dur, eklentiler kendi alt
+sınıflarını tanımlar ve Python entry point'leriyle (`smarthome.plugins`)
+keşfedilir. Eklentiye yalnızca dar bir `PluginRegistrar` arayüzü verilir;
+kayıt atomiktir, sürüm sözleşmesi (`SMARTHOME_PLUGIN_API`) zorunludur.
+**Test:** `tests/unit/test_plugins.py` (bozuk eklenti fikstürleri),
+`tests/integration/test_plugins_api.py`. Ayrıntı: ADR-0026.
+
+### 28. Zamansal Sorgu — olay günlüğünü ters oynatma (v1.3)
+
+**Problem:** "Dün gece 23:00'te ev nasıldı?" sorusu için ayrı anlık görüntüler
+(snapshot) tutmak ek depolama ve ikinci bir doğruluk kaynağı demekti.
+**Çözüm:** Olaylar zaten `old_value`/`new_value` taşıdığı için şimdiki durumdan
+başlayıp T anından sonraki olaylar sondan başa uygulanır (Event Sourcing'in
+"geçici sorgu" fikrinin hafif hâli). Geçmiş budanmışsa sonuç "eksik"
+işaretlenir. **Test:** Hypothesis — rastgele komut dizisinde her ara anlık
+görüntü birebir geri kurulur. Ayrıntı: ADR-0021.
+
+**Desenlerin yeniden kullanımı (v1.3):** Yeni özellikler mevcut desenlerin
+üzerine kuruldu — denetim kaydı *Protection Proxy*'ye çapraz kesen bir
+sorumluluk olarak eklendi; otomatik alarm (`AutoArmPolicy`) ve enerji
+bütçesi uyarısı *Observer*; bütçe aşımında Eko mod *Strategy*; varlık ve
+güneş koşulları *Specification*; `Transition` ve `BudgetStatus` *Value Object*.
+

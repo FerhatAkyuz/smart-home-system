@@ -3,6 +3,43 @@
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme
 [Semantic Versioning](https://semver.org/lang/tr/) esaslıdır.
 
+## [1.3.0] — 2026-12-16 · "Evde yaşayanlar için"
+
+Üçüncü öz eleştiri turu. Önceki turlar sistemin *iç kalitesini* artırdı; bu
+tur iki soruya odaklandı: **"Evde yaşayan insanlar için sistem ne eksik?"** ve
+**"Kodu hiç görmediğimiz girdiler, kullanıcılar ve bağımlılıklar karşısında ne kadar sağlam?"**
+
+| # | Sorun (v1.2) | Çözüm (v1.3) | Belge |
+|---|---|---|---|
+| 1 | Sistem evde kim olduğunu bilmiyordu; alarmı kurmayı unutmak en sık açıktı | Varlık takibi (`Household`), son kişi çıkınca otomatik alarm, ilk gelende (alarm çalmıyorsa) kapanma; `{"presence": "home"}` koşulu | ADR-0018 |
+| 2 | Tatilde ev günlerce karanlık kalıp boş olduğunu belli ediyordu | Tatil modu: her akşam farklı ama tekrar üretilebilir ışık planı, elle yakılan ışığa dokunmaz | ADR-0019 |
+| 3 | Işıklar yalnızca anında açılıp kapanıyordu | Yumuşak geçiş (algısal eğri), elle müdahalede iptal, hafta içi 06:45 uyandırma ışığı | ADR-0020 |
+| 4 | "Dün gece ev nasıldı?" sorusu cevapsızdı | Zamanda yolculuk: olayları ters oynatarak geçmiş durum; eksik geçmiş açıkça belirtilir | ADR-0021 |
+| 5 | Alarmı kimin kapattığı, kimin yetkisiz deneme yaptığı kaydedilmiyordu | Kalıcı denetim kaydı (proxy'de tek geçiş noktası), yetkisiz denemeler, maskeleme, CSV | ADR-0022 |
+| 6 | Fatura sürpriz oluyordu | Aylık enerji bütçesi, ay sonu tahmini, aşımdan **önce** uyarı, isteğe bağlı otomatik Eko | ADR-0023 |
+| 7 | API'nin hiç düşünülmemiş girdilere tepkisi bilinmiyordu | Schemathesis ile 75 işlemde sözleşme fuzzing'i → **3 sınıf sözleşme ihlali bulundu** | ADR-0024 |
+| 8 | Arayüzün erişilebilirliği hiç ölçülmemişti | axe-core: 38 WCAG ihlali → 0; **menü klavyeyle hiç kullanılamıyordu** → düzeltildi | ADR-0025 |
+| 9 | Yeni cihaz türü çekirdeği değiştirmeyi gerektiriyordu | Entry point tabanlı eklenti mimarisi, açık uçlu `DeviceKind`, örnek hava temizleyici paketi | ADR-0026 |
+| 10 | Bağımlılıklar sabitlenmemiş, açıkları taranmıyordu | Hash'li kilit dosyası, `pip-audit`, CycloneDX SBOM, Dependabot, `SECURITY.md` | ADR-0027 |
+
+### Bu turda bulunan ve düzeltilen hatalar
+- **Enerji:** gece yarısını aşan ölçüm aralığının tamamı yeni güne yazılıyordu (bütçe testleri).
+- **API sözleşmesi:** tarih parametreleri Unix zamanı sayısı, boolean alanlar `1`/`"true"`,
+  sayısal alanlar `"100"` metni kabul ediyordu (Schemathesis negatif mod). İstek DTO'ları katı moda alındı.
+- **Erişilebilirlik:** menü bağlantılarında `href` yoktu, klavye kullanıcısı sayfa değiştiremiyordu;
+  32 etiketsiz kontrol; kırmızı düğmede 3,9:1 kontrast.
+- **Eklentiler:** SQLite'ta türü bilinmeyen cihaz açılışı çökertiyordu → "uykuda" cihaz.
+- **Arayüz:** bütçe kutusu `step=10` yüzünden 750 gibi tutarları reddediyordu.
+- **Testler:** güneşe bağlı testler makinenin saat dilimine bağımlıydı; CI'da (UTC) kırılıyordu.
+  Matrise UTC+14 eklendi.
+- **Denetim:** yetkisiz denemede hedef bilgisi kaydedilmiyordu.
+
+### Sayılarla
+- Testler: 283 → **559** (birim 275, entegrasyon 114, fuzz 122, tarayıcı 16, mimari 14, özellik 12, performans 6); kapsama %98
+- REST işlemleri: 60 → **75**
+- ADR: 17 → **27**
+- CI işleri: lint, test (3 Python × 2 saat dilimi), **fuzz**, **supply-chain**, e2e (+erişilebilirlik), docker
+
 ## [1.2.0] — 2026-12-14 · "Ölç, kanıtla, sertleştir"
 
 İkinci öz eleştiri turu. Bu sefer yalnızca eksikler değil, ölçülmemiş

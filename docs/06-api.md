@@ -48,7 +48,7 @@ scrape_configs:
 | 423 | `SECURITY_LOCKED_OUT` |
 | 429 | `RATE_LIMITED` — 60 sn içinde 10 hatalı anahtar denemesi; `Retry-After` başlığı döner |
 
-## Uç Noktalar (53)
+## Uç Noktalar (v1.0: 53 · v1.3 toplam: 75 işlem)
 
 ### Cihazlar & Odalar
 | Metot | Yol | Açıklama | Yetki |
@@ -165,8 +165,8 @@ curl -X POST localhost:8000/api/rules -H "$H" -H 'Content-Type: application/json
 | Bölüm | Biçim |
 |---|---|
 | **Tetikleyici** | `{"event": "<topic>", "device_id"?, "attribute"?, "value"?, "above"?, "below"?}`, `{"time": "HH:MM", "weekdays"?: [0..6]}` veya `{"sun": "sunrise" \| "sunset", "offset_minutes"?: -720..720, "weekdays"?}` (konuma göre hesaplanır) |
-| **Koşul** | `{"all": [...]}`, `{"any": [...]}`, `{"not": {...}}`, `{"device": id, "attribute": a, "op": "==|!=|>|>=|<|<=", "value": v}`, `{"time_between": ["22:00", "06:00"]}`, `{"security_mode": "armed_away" \| [...]}`, `{"sun": "dark" \| "light"}` |
-| **Eylem** | `{"type": "set", device_id, attribute, value}`, `{"type": "scene", scene_id}`, `{"type": "energy_mode", mode}`, `{"type": "notify", message, title?, severity?}` — her eyleme isteğe bağlı `"delay_seconds": N` (0–86400) eklenebilir; kural tekrar tetiklenirse süre sıfırlanır |
+| **Koşul** | `{"all": [...]}`, `{"any": [...]}`, `{"not": {...}}`, `{"device": id, "attribute": a, "op": "==|!=|>|>=|<|<=", "value": v}`, `{"time_between": ["22:00", "06:00"]}`, `{"security_mode": "armed_away" \| [...]}`, `{"sun": "dark" \| "light"}`, `{"presence": "home" \| "away"}` *(v1.3)* |
+| **Eylem** | `{"type": "set", device_id, attribute, value}`, `{"type": "scene", scene_id}`, `{"type": "energy_mode", mode}`, `{"type": "notify", message, title?, severity?}`, `{"type": "fade", device_id, to, duration_seconds, attribute?, curve?: "linear" \| "perceptual"}` *(v1.3)* — her eyleme isteğe bağlı `"delay_seconds": N` (0–86400) eklenebilir; kural tekrar tetiklenirse süre sıfırlanır |
 
 **Kaydetme anında doğrulama:** Kuraldaki cihaz/öznitelik/sahne/enerji modu
 referansları kontrol edilir; `set` eylemlerinin değeri tip ve aralığa göre
@@ -177,4 +177,34 @@ RULE_PARSE_ERROR` ile reddedilir ve döngü zinciri mesajda gösterilir.
 Olay konuları: `device.state_changed`, `sensor.reported`,
 `device.connectivity_changed`, `device.registered`, `device.removed`,
 `security.mode_changed`, `security.alarm_triggered`, `scene.activated`,
-`automation.rule_fired`, `energy.mode_changed`, `clock.ticked`.
+`automation.rule_fired`, `energy.mode_changed`, `clock.ticked`; v1.3:
+`presence.changed`, `presence.occupancy_changed`, `energy.budget_alert`.
+
+## v1.3 Uç Noktaları
+
+| Yöntem | Yol | İzin | Açıklama |
+|---|---|---|---|
+| GET | `/api/presence` | görüntüle | Hane üyeleri, kim evde, ev dolu mu |
+| POST | `/api/presence/me` | hane üyesi | Kendi konumunu bildir: `{"home": false, "source": "geofence"}` |
+| POST | `/api/presence/{user_id}` | yönetici | Başka bir üyenin durumunu düzelt |
+| GET / PUT | `/api/vacation` | görüntüle / güvenlik yönetimi | Tatil modu ve bu akşamın ışık planı |
+| POST / DELETE | `/api/devices/{id}/fade` | cihaz kontrolü | Yumuşak geçiş başlat / durdur: `{"to": 100, "duration_seconds": 900}` |
+| GET | `/api/transitions` | görüntüle | Süren geçişler ve ilerlemeleri |
+| GET | `/api/time-travel?at=2026-12-15T23:00` | görüntüle | Evin o andaki durumu + o andan bu yana değişenler |
+| GET | `/api/audit` | yönetici | Denetim kaydı; `actor`, `action`, `outcome`, `target`, `since` filtreleri |
+| GET | `/api/audit/summary`, `/api/audit.csv` | yönetici | Özet sayılar, CSV dışa aktarım |
+| GET / PUT | `/api/energy/budget` | görüntüle / otomasyon yönetimi | Aylık bütçe: `{"monthly_budget": 750, "auto_eco": true}` |
+| GET | `/api/plugins` | görüntüle | Yüklü eklentiler, durumları, uykudaki cihazlar |
+
+**Katı girdi (v1.3):** İstek gövdelerinde tipler katıdır — `"100"` sayı,
+`1` veya `"true"` boolean yerine geçmez (422). Tarih sorgu parametreleri
+yalnızca ISO 8601 kabul eder (`?since=2026-12-16T10:00`). Ayrıntı: ADR-0024.
+
+```bash
+# Son kişi çıkınca alarm kendiliğinden kurulur
+curl -X POST localhost:8000/api/presence/me -H "Authorization: Bearer admin-token" \
+     -H "Content-Type: application/json" -d '{"home": false, "source": "geofence"}'
+
+# Dün gece 23:00'te ev nasıldı?
+curl "localhost:8000/api/time-travel?at=2026-12-15T23:00" -H "Authorization: Bearer admin-token"
+```
