@@ -27,7 +27,7 @@ dev = [
     "mypy>=1.10",
     "pre-commit>=3.7",
 ]
-e2e = ["playwright>=1.44"]
+e2e = ["playwright>=1.44", "axe-playwright-python>=0.1.4"]
 
 [project.scripts]
 smarthome = "smarthome.main:run"
