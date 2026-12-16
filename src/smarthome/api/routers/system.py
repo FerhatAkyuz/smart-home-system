@@ -81,6 +81,34 @@ async def reset_lockout(home: Home):
     return home.reset_security_lockout()
 
 
+# ------------------------------------------------------------- denetim kaydı
+@router.get("/audit", tags=["Geçmiş"], summary="Denetim kaydı: kim, neyi, hangi sonuçla yaptı (yönetici)")
+async def audit_log(
+    home: Home,
+    actor: str | None = None,
+    action: str | None = None,
+    outcome: str | None = None,
+    target: str | None = None,
+    since: datetime | None = None,
+    limit: int = 100,
+):
+    return home.audit_log(actor, action, outcome, target, since, limit)
+
+
+@router.get("/audit/summary", tags=["Geçmiş"], summary="Denetim özeti: sonuç ve kullanıcı bazında sayılar")
+async def audit_summary(home: Home, since: datetime | None = None):
+    return home.audit_summary(since)
+
+
+@router.get("/audit.csv", tags=["Geçmiş"], summary="Denetim kaydını CSV olarak indir")
+async def audit_csv(home: Home, since: datetime | None = None):
+    return Response(
+        home.audit_csv(since),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="denetim-kaydi.csv"'},
+    )
+
+
 # ---------------------------------------------------------- zamanda yolculuk
 @router.get("/time-travel", tags=["Geçmiş"], summary="Evin geçmiş bir andaki durumu (ör. dün 23:00)")
 async def time_travel(at: datetime, home: Home):

@@ -48,4 +48,4 @@ def authenticate(request: Request, container: Container, token: str | None) -> U
 def get_home(request: Request, container: Container = Depends(get_container)) -> AuthorizationProxy:
     """Kimliği doğrulanmış kullanıcı adına çalışan facade proxy'si."""
     user = authenticate(request, container, extract_token(request))
-    return AuthorizationProxy(container.facade, user)
+    return AuthorizationProxy(container.facade, user, audit=container.audit)

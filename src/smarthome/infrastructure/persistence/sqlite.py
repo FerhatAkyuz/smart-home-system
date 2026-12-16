@@ -49,6 +49,11 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS ix_events_topic ON events(topic);
 CREATE INDEX IF NOT EXISTS ix_events_device ON events(device_id);
 CREATE INDEX IF NOT EXISTS ix_events_time ON events(occurred_at);
+CREATE TABLE IF NOT EXISTS audit_log (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, device_id TEXT,
+    occurred_at TEXT NOT NULL, payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_audit_time ON audit_log(occurred_at);
 CREATE TABLE IF NOT EXISTS kv (
     namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (namespace, key)
 );
@@ -238,7 +243,15 @@ class SQLiteKeyValueStore(KeyValueStore):
 class SQLiteEventStore(EventStore):
     """Kalıcı olay deposu. ``retention`` satırı aşınca en eski olaylar budanır."""
 
-    def __init__(self, db: SQLiteDatabase, retention: int = 50_000, prune_every: int = 500) -> None:
+    #: Tablo adı parametre olarak bağlanamaz; yalnızca bu sabit listeden seçilir (SQL enjeksiyonu yok)
+    TABLES = ("events", "audit_log")
+
+    def __init__(
+        self, db: SQLiteDatabase, retention: int = 50_000, prune_every: int = 500, table: str = "events"
+    ) -> None:
+        if table not in self.TABLES:
+            raise ValueError(f"Bilinmeyen olay tablosu: {table}")
+        self._table = table
         self._db = db
         self.retention = retention
         self.prune_every = prune_every
@@ -246,7 +259,7 @@ class SQLiteEventStore(EventStore):
 
     def append(self, event: dict) -> None:
         self._db.execute(
-            "INSERT INTO events(topic, device_id, occurred_at, payload) VALUES(?,?,?,?)",
+            f"INSERT INTO {self._table}(topic, device_id, occurred_at, payload) VALUES(?,?,?,?)",
             (
                 event["topic"],
                 event.get("device_id"),
@@ -261,7 +274,8 @@ class SQLiteEventStore(EventStore):
 
     def prune(self) -> int:
         return self._db.execute(
-            "DELETE FROM events WHERE seq <= (SELECT MAX(seq) FROM events) - ?", (self.retention,)
+            f"DELETE FROM {self._table} WHERE seq <= (SELECT MAX(seq) FROM {self._table}) - ?",  # noqa: S608
+            (self.retention,),
         ).rowcount
 
     @staticmethod
@@ -282,22 +296,22 @@ class SQLiteEventStore(EventStore):
         where, params = self._where(topic_prefix, device_id, since)
         # where yalnızca sabit parçalardan kurulur; değerler parametre (?) olarak geçer
         rows = self._db.query(
-            f"SELECT payload FROM events{where} ORDER BY seq DESC LIMIT ?",  # noqa: S608
+            f"SELECT payload FROM {self._table}{where} ORDER BY seq DESC LIMIT ?",  # noqa: S608
             (*params, limit),
         )
         return [json.loads(r["payload"]) for r in rows]
 
     def count(self) -> int:
-        return self._db.query("SELECT COUNT(*) AS n FROM events")[0]["n"]
+        return self._db.query(f"SELECT COUNT(*) AS n FROM {self._table}")[0]["n"]  # noqa: S608
 
     def oldest_at(self) -> str | None:
-        rows = self._db.query("SELECT occurred_at FROM events ORDER BY seq ASC LIMIT 1")
+        rows = self._db.query(f"SELECT occurred_at FROM {self._table} ORDER BY seq ASC LIMIT 1")  # noqa: S608
         return rows[0]["occurred_at"] if rows else None
 
     def count_by_topic(self, since=None) -> dict[str, int]:
         where, params = self._where(None, None, since)
         rows = self._db.query(
-            f"SELECT topic, COUNT(*) AS n FROM events{where} GROUP BY topic",  # noqa: S608
+            f"SELECT topic, COUNT(*) AS n FROM {self._table}{where} GROUP BY topic",  # noqa: S608
             tuple(params),
         )
         return {r["topic"]: r["n"] for r in rows}

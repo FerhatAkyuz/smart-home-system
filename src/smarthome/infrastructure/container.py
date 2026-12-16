@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
+from smarthome.application.audit import AuditTrail
 from smarthome.application.automation import ActionExecutor, RuleEngine, RuleService, RuleValidator
 from smarthome.application.backup import BackupService
 from smarthome.application.commands import CommandInvoker
@@ -89,6 +90,7 @@ class Container:
     vacation: VacationService | None = None
     transitions: TransitionService | None = None
     time_travel: TimeTravelService | None = None
+    audit: AuditTrail | None = None
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -132,10 +134,12 @@ def build_container(
         user_repo: UserRepository = SQLiteUserRepository(database)
         store: KeyValueStore = SQLiteKeyValueStore(database)
         event_store: EventStore = SQLiteEventStore(database)
+        audit_store: EventStore = SQLiteEventStore(database, retention=200_000, table="audit_log")
     else:
         room_repo, device_repo = InMemoryRoomRepository(), InMemoryDeviceRepository()
         user_repo, store = InMemoryUserRepository(), InMemoryKeyValueStore()
         event_store = InMemoryEventStore()
+        audit_store = InMemoryEventStore(capacity=5000)
 
     devices = DeviceService(device_repo, room_repo, bus)
     rooms = RoomService(room_repo, device_repo)
@@ -148,6 +152,7 @@ def build_container(
     )
     scheduler = Scheduler(bus, clock=clock, store=store, sun=sun)
     event_log = EventLog(bus, event_store)
+    audit = AuditTrail(audit_store)
     scenes = SceneService(store, devices, invoker, bus)
     meter = EnergyMeter(devices, store, clock=clock)
     energy = EnergyManager(devices, invoker, bus, tariff_per_kwh=settings.tariff_per_kwh, meter=meter)
@@ -261,6 +266,7 @@ def build_container(
         vacation=vacation,
         transitions=transitions,
         time_travel=time_travel,
+        audit=audit,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -292,6 +298,7 @@ def build_container(
         vacation,
         transitions,
         time_travel,
+        audit,
         channels,
         database,
     )

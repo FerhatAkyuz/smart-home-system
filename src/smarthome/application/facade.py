@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from smarthome.application.access import requires
+from smarthome.application.audit import AuditTrail
 from smarthome.application.automation import RuleEngine, RuleService
 from smarthome.application.backup import BackupService
 from smarthome.application.commands import CommandInvoker, LoggingCommand, SetAttributeCommand
@@ -66,7 +67,9 @@ class SmartHomeFacade:
         vacation: VacationService | None = None,
         transitions: TransitionService | None = None,
         time_travel: TimeTravelService | None = None,
+        audit: AuditTrail | None = None,
     ) -> None:
+        self._audit = audit
         self._time_travel = time_travel
         self._transitions = transitions
         self._vacation = vacation
@@ -420,6 +423,33 @@ class SmartHomeFacade:
     def set_presence(self, user_id: str, home: bool, source: str = "manual") -> dict:
         """Yönetici başka bir hane üyesinin durumunu düzeltir."""
         return self._presence_service().set(user_id, home, source)
+
+    # ========================================================= denetim kaydı
+    def _audit_trail(self) -> AuditTrail:
+        if self._audit is None:
+            raise InvalidValueError("Denetim kaydı etkin değil")
+        return self._audit
+
+    @requires(Permission.MANAGE_USERS)
+    def audit_log(
+        self,
+        actor_name: str | None = None,
+        action: str | None = None,
+        outcome: str | None = None,
+        target: str | None = None,
+        since: datetime | None = None,
+        limit: int = 100,
+    ) -> list[dict]:
+        return self._audit_trail().query(actor_name, action, outcome, target, since, limit)
+
+    @requires(Permission.MANAGE_USERS)
+    def audit_summary(self, since: datetime | None = None) -> dict:
+        return self._audit_trail().summary(since)
+
+    @requires(Permission.MANAGE_USERS)
+    def audit_csv(self, since: datetime | None = None, limit: int = 5000) -> str:
+        trail = self._audit_trail()
+        return trail.to_csv(trail.query(since=since, limit=limit))
 
     # ===================================================== zamanda yolculuk
     def state_at(self, at: datetime) -> dict:
