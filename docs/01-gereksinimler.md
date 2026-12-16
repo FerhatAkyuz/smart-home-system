@@ -155,6 +155,7 @@ flowchart LR
 | FR-40 *(v1.3)* | Evin geçmiş bir andaki durumu (cihazlar, alarm/enerji modu, varlık) sorgulanabilmeli; geçmiş eksikse bu açıkça belirtilmelidir. | Orta | `test_time_travel.py`, `test_time_travel_api.py` |
 | FR-41 *(v1.3)* | Her değiştirici işlem, yetkisiz denemeler ve hatalar dahil, kullanıcı ve sonuç bilgisiyle kalıcı olarak kaydedilmeli; gizli değerler maskelenmelidir. | Yüksek | `test_audit.py`, `test_audit_api.py` |
 | FR-42 *(v1.3)* | Kullanıcı aylık enerji bütçesi tanımlayabilmeli; ay sonu tahmini bütçeyi aşacaksa gerçek aşımdan önce uyarılmalıdır. | Orta | `test_energy_budget.py`, `test_budget_api.py` |
+| FR-43 *(v1.3)* | Yeni cihaz türleri çekirdek kod değiştirilmeden, kurulabilir eklenti paketleriyle eklenebilmeli; bozuk eklenti sistemin açılmasını engellememelidir. | Orta | `test_plugins.py`, `test_plugins_api.py` |
 
 ## 1.6 İşlevsel Olmayan Gereksinimler
 
