@@ -18,10 +18,10 @@ cov:                ## Kapsama raporu (htmlcov/index.html)
 	$(PY) -m pytest --cov=smarthome --cov-report=term-missing --cov-report=html
 
 lint:               ## Ruff ile statik analiz
-	$(PY) -m ruff check src tests
+	$(PY) -m ruff check src tests benchmarks examples
 
 format:             ## Kodu otomatik biçimlendir
-	$(PY) -m ruff format src tests && $(PY) -m ruff check --fix src tests
+	$(PY) -m ruff format src tests benchmarks examples && $(PY) -m ruff check --fix src tests benchmarks examples
 
 typecheck:          ## Mypy ile tip denetimi
 	$(PY) -m mypy
