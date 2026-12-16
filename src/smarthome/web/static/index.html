@@ -158,6 +158,18 @@
           <div id="energy-modes" class="mode-row"></div>
         </div>
         <div class="stats" id="energy-stats"></div>
+        <div class="card">
+          <div class="row between wrap">
+            <h3>Aylık Bütçe</h3>
+            <form id="budget-form" class="row wrap">
+              <label>Bütçe (₺/ay)<input id="budget-amount" type="number" min="1" step="1" placeholder="ör. 750"></label>
+              <label class="check"><input id="budget-eco" type="checkbox">Uyarıda Eko moda geç</label>
+              <button type="submit">Kaydet</button>
+              <button type="button" id="budget-off" class="ghost">Kapat</button>
+            </form>
+          </div>
+          <div id="budget-status" aria-live="polite"></div>
+        </div>
         <div class="grid-2">
           <div class="card">
             <h3>Oda Bazında Tüketim</h3>

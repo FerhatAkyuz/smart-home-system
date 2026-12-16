@@ -240,3 +240,11 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 /* yalnızca ekran okuyucular için görünür metin */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* aylık bütçe */
+.budget-bar { position: relative; height: 14px; border-radius: 7px; background: var(--line); margin: 10px 0 6px; }
+.budget-bar .spent { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: #3fb950; }
+.budget-bar.warn .spent { background: #f5b342; }
+.budget-bar.bad .spent { background: #f85149; }
+.budget-bar .projected { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--text, #e6edf3); }
+b.ok { color: #3fb950; } b.warn { color: #f5b342; } b.bad { color: #f85149; }

@@ -357,7 +357,45 @@ function describeTrigger(t) {
 }
 
 // ---- enerji
+const BUDGET_LEVEL = { ok: ["Yolunda", "ok"], warning: ["Dikkat: bütçe aşılabilir", "warn"], exceeded: ["Bütçe aşıldı", "bad"] };
+
+async function renderBudget() {
+  const b = await api("/api/energy/budget");
+  const manage = can("manage_automations");
+  $$("#budget-form input, #budget-form button").forEach((el) => { el.disabled = !manage; });
+  if (document.activeElement !== $("#budget-amount")) $("#budget-amount").value = b.monthly_budget ?? "";
+  $("#budget-eco").checked = b.auto_eco;
+  const c = b.current;
+  if (!c) { $("#budget-status").innerHTML = '<p class="muted">Bütçe tanımlı değil. Tanımlarsanız ay sonu tahmini aşınca bildirim alırsınız.</p>'; return; }
+  const [label, cls] = BUDGET_LEVEL[c.level];
+  const money = (n) => n == null ? "–" : `₺${Number(n).toLocaleString("tr-TR", { maximumFractionDigits: n < 100 ? 2 : 0 })}`;
+  const pct = Math.min(c.percent, 100);
+  const projPct = c.projected != null ? Math.min((c.projected / c.budget) * 100, 100) : null;
+  $("#budget-status").innerHTML = `
+    <div class="budget-bar ${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"
+      aria-label="Bütçenin yüzde ${c.percent}'i harcandı">
+      <span class="spent" style="width:${pct}%"></span>
+      ${projPct != null ? `<span class="projected" style="left:${projPct}%" title="Ay sonu tahmini"></span>` : ""}
+    </div>
+    <p><b class="${cls}">${label}</b> · ${money(c.spent)} / ${money(c.budget)} harcandı (%${c.percent}) ·
+      ay sonu tahmini <b>${money(c.projected)}</b> · kalan günler için günde ${money(c.daily_allowance)}</p>`;
+}
+
+$("#budget-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const amount = Number($("#budget-amount").value);
+  if (!amount) return toast("Geçerli bir tutar girin", "error");
+  const r = await attempt(() => api("/api/energy/budget", { method: "PUT", body: { monthly_budget: amount, auto_eco: $("#budget-eco").checked } }));
+  if (r) { toast("Bütçe kaydedildi"); renderBudget(); }
+};
+$("#budget-off").onclick = async () => {
+  await attempt(() => api("/api/energy/budget", { method: "PUT", body: { monthly_budget: null } }), "Bütçe kapatıldı");
+  $("#budget-amount").value = "";
+  renderBudget();
+};
+
 async function renderEnergy() {
+  renderBudget();
   const [modes, report, history] = await Promise.all([
     api("/api/energy/modes"), api("/api/energy/report"), api("/api/energy/history")]);
   state.powerHistory = history.map((p) => p.watts);
