@@ -14,8 +14,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     SMARTHOME_DB=/data/home.db
 WORKDIR /app
+# Bağımlılıklar kilit dosyasından, SHA-256 doğrulamalı kurulur (tedarik zinciri, ADR-0027);
+# uygulama tekerleği ardından bağımlılık çözümlemesi yapılmadan (--no-deps) eklenir.
+COPY requirements.lock /tmp/requirements.lock
 COPY --from=build /dist/*.whl /tmp/
-RUN pip install --no-cache-dir /tmp/*.whl && rm /tmp/*.whl \
+RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock \
+ && pip install --no-cache-dir --no-deps /tmp/*.whl && rm /tmp/*.whl /tmp/requirements.lock \
  && useradd --create-home --uid 1000 smarthome \
  && mkdir -p /data && chown smarthome /data
 USER smarthome
