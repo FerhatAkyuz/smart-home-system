@@ -1,4 +1,4 @@
-.PHONY: install run run-db test cov lint format typecheck check docker clean
+.PHONY: install run run-db test cov lint format typecheck check docker clean lock audit sbom fuzz
 
 PY ?= python3
 
@@ -34,3 +34,15 @@ docker:             ## Docker ile ayağa kaldır
 clean:
 	rm -rf .pytest_cache .coverage htmlcov build dist *.egg-info src/*.egg-info
 	find . -name __pycache__ -type d -exec rm -rf {} +
+
+lock:               ## Çalışma zamanı kilit dosyasını (hash'li) yeniden üret
+	$(PY) -m piptools compile --quiet --generate-hashes --strip-extras --no-emit-index-url -o requirements.lock pyproject.toml
+
+audit:              ## Bilinen güvenlik açıklarını tara (pip-audit)
+	$(PY) -m pip_audit -r requirements.lock --require-hashes --progress-spinner off
+
+sbom:               ## Yazılım malzeme listesi (CycloneDX JSON)
+	cyclonedx-py requirements requirements.lock --output-format JSON -o sbom.cdx.json
+
+fuzz:               ## API sözleşme fuzzing'i (işlem başına 50 örnek)
+	SMARTHOME_FUZZ_EXAMPLES=50 $(PY) -m pytest tests/fuzz -o addopts=""

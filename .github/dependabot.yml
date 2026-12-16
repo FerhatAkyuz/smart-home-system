@@ -1,0 +1,30 @@
+# Bağımlılık güncellemelerini haftalık olarak PR açarak önerir (ADR-0027).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      runtime:
+        patterns: ["fastapi", "starlette", "pydantic*", "uvicorn*"]
+      dev-tools:
+        patterns: ["pytest*", "ruff", "mypy", "hypothesis", "schemathesis", "pre-commit"]
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(docker)"
