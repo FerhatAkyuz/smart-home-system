@@ -152,6 +152,7 @@ flowchart LR
 | FR-37 *(v1.3)* | Sistem hane üyelerinin evde olup olmadığını izlemeli; ev boşalınca alarm otomatik kurulmalı, ilk gelende (alarm çalmıyorsa) kapanmalıdır. | Yüksek | `test_presence.py`, `test_presence_api.py` |
 | FR-38 *(v1.3)* | Tatil modunda ışıklar her akşam farklı ama tutarlı bir planla yakılıp söndürülmeli, elle yakılan ışıklara dokunulmamalıdır. | Orta | `test_vacation.py`, `test_vacation_api.py` |
 | FR-39 *(v1.3)* | Sayısal öznitelikler belirli sürede yumuşak geçişle değiştirilebilmeli; geçiş elle müdahalede iptal olmalı ve yeniden başlatmada sürmelidir. | Orta | `test_transitions.py`, `test_transitions_api.py` |
+| FR-40 *(v1.3)* | Evin geçmiş bir andaki durumu (cihazlar, alarm/enerji modu, varlık) sorgulanabilmeli; geçmiş eksikse bu açıkça belirtilmelidir. | Orta | `test_time_travel.py`, `test_time_travel_api.py` |
 
 ## 1.6 İşlevsel Olmayan Gereksinimler
 
