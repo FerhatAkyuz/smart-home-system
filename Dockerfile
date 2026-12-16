@@ -1,5 +1,5 @@
 # ---------- derleme aşaması ----------
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
@@ -7,7 +7,7 @@ RUN pip install --no-cache-dir --upgrade pip build \
  && python -m build --wheel --outdir /dist
 
 # ---------- çalışma aşaması ----------
-FROM python:3.12-slim
+FROM python:3.15-slim
 LABEL org.opencontainers.image.title="smarthome" \
       org.opencontainers.image.description="Akıllı Ev Otomasyon Sistemi"
 ENV PYTHONDONTWRITEBYTECODE=1 \
