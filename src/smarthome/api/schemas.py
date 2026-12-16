@@ -86,6 +86,12 @@ class EnergyModeRequest(BaseModel):
     mode: str = Field(..., examples=["eco"])
 
 
+class BudgetRequest(BaseModel):
+    monthly_budget: float | None = Field(..., gt=0, examples=[750], description="₺/ay; null → bütçeyi kapat")
+    warn_at_percent: float | None = Field(None, ge=10, le=100)
+    auto_eco: bool | None = Field(None, description="Uyarıda otomatik Eko moda geç")
+
+
 class ArmRequest(BaseModel):
     mode: Literal["home", "away"]
     pin: str

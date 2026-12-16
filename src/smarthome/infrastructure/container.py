@@ -21,6 +21,7 @@ from smarthome.application.backup import BackupService
 from smarthome.application.commands import CommandInvoker
 from smarthome.application.devices import DeviceService, RoomService
 from smarthome.application.energy import EnergyManager
+from smarthome.application.energy.budget import EnergyBudgetService
 from smarthome.application.energy.meter import EnergyMeter
 from smarthome.application.event_bus import EventBus
 from smarthome.application.event_log import EventLog
@@ -47,6 +48,7 @@ from smarthome.application.sun import SunService
 from smarthome.application.time_travel import TimeTravelService
 from smarthome.application.transitions import TransitionService
 from smarthome.application.vacation import VacationService
+from smarthome.domain.events import DomainEvent, EnergyBudgetAlert
 from smarthome.domain.security import SecuritySystem
 from smarthome.infrastructure.channels import email_channel, push_channel, sms_channel
 from smarthome.infrastructure.config import SettingsData
@@ -91,6 +93,7 @@ class Container:
     transitions: TransitionService | None = None
     time_travel: TimeTravelService | None = None
     audit: AuditTrail | None = None
+    budget: EnergyBudgetService | None = None
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -106,6 +109,8 @@ class Container:
             self.energy.meter.update()
         if self._beats % 5 == 1:  # grafik için 5 sn'de bir örnek
             self.energy.sample()
+        if self.budget is not None and self._beats % 60 == 1:  # bütçe dakikada bir
+            self.budget.check()
 
 
 def build_container(
@@ -166,12 +171,36 @@ def build_container(
         bus,
     )
 
+    budget = EnergyBudgetService(
+        meter,
+        store,
+        bus,
+        settings.tariff_per_kwh,
+        switch_to_eco=lambda: energy.apply("eco", actor="Enerji bütçesi"),
+        clock=clock,
+    )
+
     channels = {"push": push_channel(), "email": email_channel(), "sms": sms_channel()}
     inbox = InboxHandler()
     chain = build_default_chain(
         inbox, channels["push"], channels["email"], channels["sms"], QuietHoursFilter(clock=clock)
     )
     notifications = NotificationService(chain, inbox, bus)
+
+    def on_budget_alert(event: DomainEvent) -> None:
+        if not isinstance(event, EnergyBudgetAlert):
+            return
+        projected = f", ay sonu tahmini ₺{event.projected:.0f}" if event.projected is not None else ""
+        if event.level == "exceeded":
+            title, severity = "Enerji bütçesi aşıldı", "critical"
+        else:
+            title, severity = "Enerji bütçesi uyarısı", "warning"
+        eco = " Eko moda geçildi." if event.switched_to_eco else ""
+        notifications.notify(
+            title, f"Bu ay ₺{event.spent:.0f} / ₺{event.budget:.0f} harcandı{projected}.{eco}", severity
+        )
+
+    bus.subscribe(EnergyBudgetAlert.TOPIC, on_budget_alert)
 
     def scene_actions(scene_id: str) -> list[dict] | None:
         data = store.get(SceneService.NAMESPACE, scene_id)
@@ -267,6 +296,7 @@ def build_container(
         transitions=transitions,
         time_travel=time_travel,
         audit=audit,
+        budget=budget,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -299,6 +329,7 @@ def build_container(
         transitions,
         time_travel,
         audit,
+        budget,
         channels,
         database,
     )

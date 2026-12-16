@@ -55,6 +55,16 @@ async def energy_modes(home: Home):
     return home.energy_modes()
 
 
+@router.get("/energy/budget", tags=["Enerji"], summary="Aylık bütçe, harcanan ve ay sonu tahmini")
+async def energy_budget(home: Home):
+    return home.energy_budget()
+
+
+@router.put("/energy/budget", tags=["Enerji"], summary="Aylık enerji bütçesini ayarla")
+async def configure_energy_budget(body: s.BudgetRequest, home: Home):
+    return home.configure_energy_budget(body.monthly_budget, body.warn_at_percent, body.auto_eco)
+
+
 @router.post("/energy/mode", tags=["Enerji"])
 async def set_energy_mode(body: s.EnergyModeRequest, home: Home):
     return home.set_energy_mode(body.mode)

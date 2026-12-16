@@ -23,6 +23,7 @@ from smarthome.application.backup import BackupService
 from smarthome.application.commands import CommandInvoker, LoggingCommand, SetAttributeCommand
 from smarthome.application.devices import DeviceService, RoomService
 from smarthome.application.energy import EnergyManager
+from smarthome.application.energy.budget import EnergyBudgetService
 from smarthome.application.event_log import EventLog
 from smarthome.application.health import DeviceHealthMonitor
 from smarthome.application.notifications import NotificationService
@@ -68,7 +69,9 @@ class SmartHomeFacade:
         transitions: TransitionService | None = None,
         time_travel: TimeTravelService | None = None,
         audit: AuditTrail | None = None,
+        budget: EnergyBudgetService | None = None,
     ) -> None:
+        self._budget = budget
         self._audit = audit
         self._time_travel = time_travel
         self._transitions = transitions
@@ -424,6 +427,21 @@ class SmartHomeFacade:
         """Yönetici başka bir hane üyesinin durumunu düzeltir."""
         return self._presence_service().set(user_id, home, source)
 
+    # ========================================================= enerji bütçesi
+    def _budget_service(self) -> EnergyBudgetService:
+        if self._budget is None:
+            raise InvalidValueError("Enerji bütçesi etkin değil")
+        return self._budget
+
+    def energy_budget(self) -> dict:
+        return self._budget_service().status()
+
+    @requires(Permission.MANAGE_AUTOMATIONS)
+    def configure_energy_budget(
+        self, monthly_budget: float | None, warn_at_percent: float | None = None, auto_eco: bool | None = None
+    ) -> dict:
+        return self._budget_service().configure(monthly_budget, warn_at_percent, auto_eco)
+
     # ========================================================= denetim kaydı
     def _audit_trail(self) -> AuditTrail:
         if self._audit is None:
@@ -534,4 +552,5 @@ class SmartHomeFacade:
             "scene_count": len(self._scenes.list()),
             "presence": self._presence.status() if self._presence else None,
             "vacation": self._vacation.enabled if self._vacation else False,
+            "budget": (self._budget.status()["current"] if self._budget else None),
         }

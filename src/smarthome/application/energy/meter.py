@@ -8,7 +8,8 @@ cihazların gücünü geçen süreyle çarpıp biriktirir:
     E += P(t_önceki) · (t_şimdi − t_önceki)
 
 * Cihaz bazında **bugün** ve **toplam** Wh tutulur; gün değişince günlük
-  sayaç sıfırlanır.
+  sayaç sıfırlanır ve biten günün toplamı ``daily_kwh`` geçmişine yazılır
+  (aylık bütçe hesabı için; son ``HISTORY_DAYS`` gün saklanır).
 * Durum ``KeyValueStore``'a periyodik olarak yazılır; SQLite kullanılırken
   yeniden başlatmada sayaç kaldığı yerden devam eder.
 * Kalp atışı uzun süre durursa (ör. bilgisayar uykuya geçti) boşluk
@@ -27,6 +28,7 @@ from smarthome.application.ports import KeyValueStore
 
 class EnergyMeter:
     NAMESPACE, KEY = "energy", "meter"
+    HISTORY_DAYS = 400
 
     def __init__(
         self,
@@ -43,6 +45,7 @@ class EnergyMeter:
         self.persist_every_seconds = persist_every_seconds
         self.today_wh: dict[str, float] = defaultdict(float)
         self.total_wh: dict[str, float] = defaultdict(float)
+        self.daily_kwh: dict[str, float] = {}  # "YYYY-MM-DD" → biten günlerin tüketimi
         self._last_power: dict[str, float] = {}
         self._last_time: datetime | None = None
         self._last_persist: datetime | None = None
@@ -58,8 +61,8 @@ class EnergyMeter:
             if dt > 0:
                 today = now.date().isoformat()
                 if today != self.day:  # gece yarısı
+                    self._close_day()
                     self.day = today
-                    self.today_wh.clear()
                 for device_id, watts in self._last_power.items():
                     wh = watts * dt / 3600
                     self.today_wh[device_id] += wh
@@ -69,7 +72,19 @@ class EnergyMeter:
         if self._last_persist is None or (now - self._last_persist).total_seconds() >= self.persist_every_seconds:
             self.persist()
 
+    def _close_day(self) -> None:
+        self.daily_kwh[self.day] = round(self.today_kwh(), 4)
+        for old in sorted(self.daily_kwh)[: -self.HISTORY_DAYS]:
+            del self.daily_kwh[old]
+        self.today_wh.clear()
+
     # ------------------------------------------------------------ sorgu
+    def month_kwh(self, month: str | None = None) -> float:
+        """Ay başından bugüne (bugün dahil) ölçülen tüketim. ``month`` = "YYYY-MM"."""
+        month = month or self.day[:7]
+        past = sum(v for d, v in self.daily_kwh.items() if d.startswith(month) and d != self.day)
+        return past + (self.today_kwh() if self.day.startswith(month) else 0.0)
+
     def today_kwh(self) -> float:
         return sum(self.today_wh.values()) / 1000
 
@@ -106,7 +121,12 @@ class EnergyMeter:
         self._store.put(
             self.NAMESPACE,
             self.KEY,
-            {"day": self.day, "today_wh": dict(self.today_wh), "total_wh": dict(self.total_wh)},
+            {
+                "day": self.day,
+                "today_wh": dict(self.today_wh),
+                "total_wh": dict(self.total_wh),
+                "daily_kwh": dict(self.daily_kwh),
+            },
         )
         self._last_persist = self._clock()
 
@@ -115,8 +135,12 @@ class EnergyMeter:
         if not data:
             return
         self.total_wh.update(data.get("total_wh", {}))
+        self.daily_kwh.update(data.get("daily_kwh", {}))
         if data.get("day") == self.day:
             self.today_wh.update(data.get("today_wh", {}))
+        elif data.get("day"):  # kapalıyken gün değişti → kayıtlı günü geçmişe yaz
+            saved_kwh = sum(data.get("today_wh", {}).values()) / 1000
+            self.daily_kwh.setdefault(data["day"], round(saved_kwh, 4))
 
     def reset(self) -> None:
         self.today_wh.clear()

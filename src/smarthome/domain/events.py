@@ -166,6 +166,20 @@ class DeviceHealthWarning(DomainEvent):
 
 
 @dataclass(frozen=True)
+class EnergyBudgetAlert(DomainEvent):
+    """Aylık enerji bütçesi uyarı eşiğine ulaştı ya da aşıldı."""
+
+    TOPIC: ClassVar[str] = "energy.budget_alert"
+
+    level: str  # "warning" | "exceeded"
+    month: str
+    spent: float
+    budget: float
+    projected: float | None = None
+    switched_to_eco: bool = False
+
+
+@dataclass(frozen=True)
 class PresenceChanged(DomainEvent):
     """Bir hane üyesi eve geldi (home=True) ya da evden ayrıldı."""
 
