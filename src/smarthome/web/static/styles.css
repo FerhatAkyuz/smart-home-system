@@ -267,3 +267,8 @@ b.ok { color: #3fb950; } b.warn { color: #f5b342; } b.bad { color: #f85149; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
+
+/* eklenti türleri için genel cihaz kartı */
+.generic { display: grid; gap: 6px; margin-top: 6px; }
+.generic-attr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+.generic-attr input[type=range] { flex: 1 1 100%; }

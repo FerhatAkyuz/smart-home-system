@@ -106,9 +106,10 @@ function logout() {
 
 // ------------------------------------------------------------ veri yükle
 async function loadAll() {
-  const [devices, rooms, scenes, history] = await Promise.all([
-    api("/api/devices"), api("/api/rooms"), api("/api/scenes"), api("/api/energy/history"),
+  const [devices, rooms, scenes, history, catalog] = await Promise.all([
+    api("/api/devices"), api("/api/rooms"), api("/api/scenes"), api("/api/energy/history"), api("/api/devices/catalog"),
   ]);
+  state.catalog = new Map(catalog.map((c) => [`${c.type}/${c.vendor}`, c]));
   state.devices = new Map(devices.map((d) => [d.id, d]));
   state.rooms = rooms;
   state.scenes = scenes;
@@ -209,6 +210,23 @@ function renderDevices() {
   $("#rooms").innerHTML = html;
 }
 
+/** Eklenti türleri için genel kontroller: yazılabilir bool → anahtar, aralıklı sayı → kaydırıcı. */
+function genericControls(d) {
+  const spec = (state.catalog?.get(`${d.type}/${d.vendor}`) || state.catalog?.get(`${d.type}/generic`))?.attributes || {};
+  const id = esc(d.id);
+  const head = spec.power?.writable ? toggle(d.id, "power", d.state.power) : "";
+  const rows = Object.entries(d.state).filter(([k]) => k !== "power").map(([k, v]) => {
+    const a = spec[k] || {};
+    if (a.writable && (a.type === "int" || a.type === "float") && a.min != null && a.max != null) {
+      return `<label class="generic-attr">${esc(k)} <b>${esc(v)}</b>
+        <input type="range" min="${a.min}" max="${a.max}" step="${a.type === "int" ? 1 : 0.5}" value="${esc(v)}"
+          data-id="${id}" data-attr="${esc(k)}" aria-label="${esc(d.name)} ${esc(k)}"></label>`;
+    }
+    return `<div class="generic-attr"><span class="muted">${esc(k)}</span> <b>${esc(String(v))}</b></div>`;
+  }).join("");
+  return [head, `<div class="generic">${rows}</div>`];
+}
+
 const ATTR_LABELS = { power: "açık", locked: "kilitli", recording: "kayıt", armed: "kurulu", open: "açık" };
 
 function toggle(id, attr, checked, disabled = false) {
@@ -272,13 +290,15 @@ function deviceCard(d) {
     case "contact_sensor":
       body = `<div class="value">${s.open ? "Açık" : "Kapalı"}</div>`;
       break;
+    default:
+      [head, body] = genericControls(d);  // eklentiden gelen tür: katalogdaki öznitelik tanımlarından
   }
   const admin = isAdmin() ? `<div class="actions">
       <button class="ghost small" data-online="${id}">${d.online ? "Bağlantıyı kes" : "Bağla"}</button>
       <button class="ghost small" data-remove="${id}">Sil</button></div>` : "";
   return `<div class="device ${on ? "on" : ""} ${d.online ? "" : "offline"}" id="dev-${id}">
     <div class="device-head"><span class="icon">${ICONS[d.type] || "❔"}</span>
-      <span class="name">${esc(d.name)}<small>${esc(TYPE_LABELS[d.type])} · ${esc(d.vendor)}${d.online ? "" : " · çevrimdışı"}</small></span>${head}</div>
+      <span class="name">${esc(d.name)}<small>${esc(TYPE_LABELS[d.type] || d.type)} · ${esc(d.vendor)}${d.online ? "" : " · çevrimdışı"}</small></span>${head}</div>
     ${body}
     <div class="meta"><span>${d.power_watts} W</span><span class="mono">${id}</span></div>${admin}</div>`;
 }
