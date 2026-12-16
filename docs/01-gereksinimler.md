@@ -169,7 +169,7 @@ flowchart LR
 | NFR-06 | **Dayanıklılık** | Bir olay işleyicisinin hatası diğerlerini etkilememeli; sonsuz kural döngüsü sistemi kilitlememelidir. | EventBus hata izolasyonu + `max_cascade` |
 | NFR-07 | **Dayanıklılık** | Sahnedeki tek bir çevrimdışı cihaz tüm sahneyi bozmamalıdır. | `MacroCommand(best_effort=True)` |
 | NFR-08 | **Performans** | Cihaz komutuna yanıt süresi < 50 ms (yerel). | Bellek içi Identity Map, senkron olay kuyruğu; **v1.2'de ölçüldü** (HTTP p95 2–4 ms), kural önbelleği + konu indeksi, `tests/performance` (bkz. 07-performans.md) |
-| NFR-09 | **Kullanılabilirlik** | Arayüz Türkçe, mobil uyumlu ve canlı güncellenen olmalıdır. | Duyarlı CSS, WebSocket |
+| NFR-09 | **Kullanılabilirlik** | Arayüz Türkçe, mobil uyumlu ve canlı güncellenen olmalıdır; **v1.3:** WCAG 2.1 AA erişilebilirlik, yalnızca klavyeyle tam kullanım. | Duyarlı CSS, WebSocket; axe-core + klavye e2e testleri (ADR-0025) |
 | NFR-10 | **Taşınabilirlik** | Tek komutla (Docker veya pip) çalıştırılabilmelidir. | `Dockerfile`, `docker-compose.yml`, `pyproject.toml` |
 | NFR-11 | **Gözlemlenebilirlik** | Tüm domain olayları ve komutlar izlenebilmelidir. | EventLog, CommandInvoker audit, `/api/events`; Prometheus `/api/metrics`, `X-Request-ID` (v1.1) |
 | NFR-13 *(v1.2)* | **Güvenilirlik** | Ağ hatasında yeniden denenen istekler tekrar çalışmamalıdır. | `Idempotency-Key` middleware |
