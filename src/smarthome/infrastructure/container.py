@@ -43,6 +43,7 @@ from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.application.sun import SunService
+from smarthome.application.time_travel import TimeTravelService
 from smarthome.application.transitions import TransitionService
 from smarthome.application.vacation import VacationService
 from smarthome.domain.security import SecuritySystem
@@ -87,6 +88,7 @@ class Container:
     auto_arm: AutoArmPolicy | None = None
     vacation: VacationService | None = None
     transitions: TransitionService | None = None
+    time_travel: TimeTravelService | None = None
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -188,6 +190,13 @@ def build_container(
     )
     health = DeviceHealthMonitor(devices, bus, clock=clock, sensor_timeout_seconds=settings.sensor_timeout_seconds)
     transitions = TransitionService(devices, store, clock=clock)
+    time_travel = TimeTravelService(
+        event_store,
+        devices,
+        security_mode=lambda: security.system.mode.value,
+        energy_mode=lambda: energy.current_mode,
+        presence=lambda: {r.user_id: r.home for r in presence.household.residents},
+    )
     executor = ActionExecutor()
     executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
     executor.register("scene", lambda a, actor: scenes.activate(a["scene_id"], actor=actor))
@@ -251,6 +260,7 @@ def build_container(
         presence=presence,
         vacation=vacation,
         transitions=transitions,
+        time_travel=time_travel,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -281,6 +291,7 @@ def build_container(
         auto_arm,
         vacation,
         transitions,
+        time_travel,
         channels,
         database,
     )

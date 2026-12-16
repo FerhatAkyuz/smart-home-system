@@ -94,6 +94,10 @@ class EventStore(ABC):
     @abstractmethod
     def count_by_topic(self, since: datetime | None = None) -> dict[str, int]: ...
 
+    @abstractmethod
+    def oldest_at(self) -> str | None:
+        """Depodaki en eski olayın zamanı (ISO, UTC); boşsa None. Budama sınırını gösterir."""
+
 
 class DeviceFactoryPort(ABC):
     """Cihaz tipine (ve satıcıya) göre doğru ``Device`` alt sınıfını üretir."""

@@ -102,6 +102,9 @@ class InMemoryEventStore(EventStore):
     def count(self) -> int:
         return len(self._events)
 
+    def oldest_at(self) -> str | None:
+        return self._events[0]["occurred_at"] if self._events else None
+
     def count_by_topic(self, since=None) -> dict[str, int]:
         counts: dict[str, int] = {}
         for e in self._matching(since=since):

@@ -31,6 +31,7 @@ from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.application.sun import SunService
+from smarthome.application.time_travel import TimeTravelService
 from smarthome.application.transitions import TransitionService
 from smarthome.application.vacation import VacationService
 from smarthome.domain.devices.base import Device
@@ -64,7 +65,9 @@ class SmartHomeFacade:
         presence: PresenceService | None = None,
         vacation: VacationService | None = None,
         transitions: TransitionService | None = None,
+        time_travel: TimeTravelService | None = None,
     ) -> None:
+        self._time_travel = time_travel
         self._transitions = transitions
         self._vacation = vacation
         self._clock = clock
@@ -417,6 +420,13 @@ class SmartHomeFacade:
     def set_presence(self, user_id: str, home: bool, source: str = "manual") -> dict:
         """Yönetici başka bir hane üyesinin durumunu düzeltir."""
         return self._presence_service().set(user_id, home, source)
+
+    # ===================================================== zamanda yolculuk
+    def state_at(self, at: datetime) -> dict:
+        """Evin geçmişteki bir andaki durumu (olaylar ters oynatılarak kurulur)."""
+        if self._time_travel is None:
+            raise InvalidValueError("Zamanda yolculuk etkin değil")
+        return self._time_travel.state_at(at)
 
     # ======================================================= yumuşak geçiş
     def _transition_service(self) -> TransitionService:

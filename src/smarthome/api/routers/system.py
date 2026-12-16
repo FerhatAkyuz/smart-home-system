@@ -81,6 +81,16 @@ async def reset_lockout(home: Home):
     return home.reset_security_lockout()
 
 
+# ---------------------------------------------------------- zamanda yolculuk
+@router.get("/time-travel", tags=["Geçmiş"], summary="Evin geçmiş bir andaki durumu (ör. dün 23:00)")
+async def time_travel(at: datetime, home: Home):
+    """Olay deposundaki değişiklikler sondan başa geri sarılarak hesaplanır.
+
+    ``at`` saat dilimi içermiyorsa sunucunun yerel saati kabul edilir.
+    """
+    return home.state_at(at)
+
+
 # -------------------------------------------------------------------- varlık
 @router.get("/presence", tags=["Varlık"], summary="Evde kim var? (hane üyeleri)")
 async def presence_status(home: Home):

@@ -290,6 +290,10 @@ class SQLiteEventStore(EventStore):
     def count(self) -> int:
         return self._db.query("SELECT COUNT(*) AS n FROM events")[0]["n"]
 
+    def oldest_at(self) -> str | None:
+        rows = self._db.query("SELECT occurred_at FROM events ORDER BY seq ASC LIMIT 1")
+        return rows[0]["occurred_at"] if rows else None
+
     def count_by_topic(self, since=None) -> dict[str, int]:
         where, params = self._where(None, None, since)
         rows = self._db.query(
