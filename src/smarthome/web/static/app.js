@@ -211,7 +211,9 @@ function deviceCard(d) {
       head = toggle(d.id, "power", s.power);
       body = `<input type="range" min="0" max="100" value="${s.brightness}" data-id="${id}" data-attr="brightness">
         <div class="meta"><span>Parlaklık %${s.brightness}</span>
-        <input type="color" value="${esc(s.color)}" data-id="${id}" data-attr="color"></div>`;
+        <button class="ghost small" data-fade="${id}" data-to="${s.power ? 0 : 100}"
+          title="${s.power ? "30 saniyede yavaşça söndür" : "30 saniyede yavaşça yak"}">${s.power ? "🌙 Yavaşça söndür" : "🌅 Yavaşça yak"}</button>
+        <input type="color" value="${esc(s.color)}" data-id="${id}" data-attr="color" aria-label="${esc(d.name)} rengi"></div>`;
       break;
     case "thermostat":
       body = `<div class="value">${s.current_temperature.toFixed(1)}°C <small class="muted">${
@@ -626,6 +628,11 @@ document.addEventListener("click", async (ev) => {
   if (ds.delRule) { await attempt(() => api(`/api/rules/${ds.delRule}`, { method: "DELETE" }), "Kural silindi"); return renderRules(); }
   if (ds.mode) { await attempt(() => api("/api/energy/mode", { method: "POST", body: { mode: ds.mode } }), "Enerji modu değişti"); await loadAll(); return renderEnergy(); }
   if (ds.arm) return securityAction("/api/security/arm", { mode: ds.arm, pin: $("#pin").value });
+  if (ds.fade) {
+    await attempt(() => api(`/api/devices/${ds.fade}/fade`, { method: "POST", body: { to: Number(ds.to), duration_seconds: 30 } }),
+      Number(ds.to) ? "🌅 Işık 30 sn'de yavaşça yanacak" : "🌙 Işık 30 sn'de yavaşça sönecek");
+    return;
+  }
   if (ds.presence) {
     const path = ds.mine === "1" ? "/api/presence/me" : `/api/presence/${ds.presence}`;
     const r = await attempt(() => api(path, { method: "POST", body: { home: ds.home === "1" } }));
@@ -760,7 +767,8 @@ const builder = {
         value: "true", time: "07:00", weekdays: [0, 1, 2, 3, 4, 5, 6], sun: "sunset", offset: 0 },
       cond: { dark: false, notAway: false, onlyHome: false, window: false, from: "22:00", to: "06:00" },
       actions: [{ type: "set", device: target?.id, attribute: "power", value: "true", delay: 0,
-        scene: state.scenes[0]?.id || "", mode: "eco", message: "", severity: "info" }],
+        scene: state.scenes[0]?.id || "", mode: "eco", message: "", severity: "info",
+        fadeTo: 100, fadeMinutes: 15 }],
       cooldown: 0,
     };
   },
@@ -837,12 +845,16 @@ function renderBuilder() {
       <label>Bitiş<input type="time" data-b="cond.to" value="${esc(c.to)}"></label></div>` : ""}`;
   const acts = m.actions.map((a, i) => {
     let body = `<label>Ne yapılsın?<select data-b="actions.${i}.type">
-      ${[["set", "Cihazı ayarla"], ["scene", "Sahne uygula"], ["energy_mode", "Enerji modu"], ["notify", "Bildirim gönder"]]
+      ${[["set", "Cihazı ayarla"], ["fade", "Işığı yavaşça değiştir"], ["scene", "Sahne uygula"], ["energy_mode", "Enerji modu"], ["notify", "Bildirim gönder"]]
         .map(([v, l]) => `<option value="${v}" ${a.type === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
     if (a.type === "set") {
       body += `<label>Cihaz<select data-b="actions.${i}.device">${deviceOptions(a.device, (d) => !isSensor(d))}</select></label>
         <label>Öznitelik<select data-b="actions.${i}.attribute">${attrOptions(a.device, a.attribute, true)}</select></label>
         <label>Değer${valueInput(`actions.${i}.value`, specOf(a.device, a.attribute), a.value)}</label>`;
+    } else if (a.type === "fade") {
+      body += `<label>Işık<select data-b="actions.${i}.device">${deviceOptions(a.device, (d) => d.type === "light")}</select></label>
+        <label>Hedef parlaklık (%)<input type="number" min="0" max="100" data-b="actions.${i}.fadeTo" value="${a.fadeTo}"></label>
+        <label>Süre (dk)<input type="number" min="0" max="180" data-b="actions.${i}.fadeMinutes" value="${a.fadeMinutes}"></label>`;
     } else if (a.type === "scene") {
       body += `<label>Sahne<select data-b="actions.${i}.scene">${state.scenes.map((s) => `<option value="${esc(s.id)}" ${s.id === a.scene ? "selected" : ""}>${esc(s.icon)} ${esc(s.name)}</option>`).join("")}</select></label>`;
     } else if (a.type === "energy_mode") {
@@ -890,7 +902,10 @@ function builderToRule(m) {
   rule.actions = m.actions.map((a) => {
     let out;
     if (a.type === "set") out = { type: "set", device_id: a.device, attribute: a.attribute, value: parseValue(specOf(a.device, a.attribute), a.value) };
-    else if (a.type === "scene") out = { type: "scene", scene_id: a.scene };
+    else if (a.type === "fade") {
+      out = { type: "fade", device_id: a.device, to: parseInt(a.fadeTo, 10) || 0,
+        duration_seconds: (parseInt(a.fadeMinutes, 10) || 0) * 60 };
+    } else if (a.type === "scene") out = { type: "scene", scene_id: a.scene };
     else if (a.type === "energy_mode") out = { type: "energy_mode", mode: a.mode };
     else out = { type: "notify", title: m.name.trim() || "Otomasyon", message: a.message, severity: a.severity };
     const delay = parseInt(a.delay, 10) || 0;
