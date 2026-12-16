@@ -131,6 +131,8 @@ async function refreshDashboard() {
     ["Enerji Modu", d.energy_mode, ""],
     ["Aktif Kurallar", d.active_rules, `${d.scene_count} sahne`],
     ["Güneş", `🌅 ${d.sun.sunrise ?? "–"} · 🌇 ${d.sun.sunset ?? "–"}`, d.sun.is_dark ? "hava karanlık" : "gündüz"],
+    ...(d.presence ? [["Evde", `${d.presence.home_count}/${d.presence.residents.length}`,
+      d.presence.occupied ? "kişi evde" : "ev boş"]] : []),
     ["Cihaz Sağlığı", `${d.health.ok} iyi`,
       `${d.health.warning} uyarı · ${d.health.offline} çevrimdışı`],
   ].map(([k, v, s]) => `<div class="stat"><small>${k}</small><b>${esc(v)}</b> <span class="muted">${esc(s)}</span></div>`).join("");
@@ -431,6 +433,21 @@ async function renderSecurity() {
     `Demo PIN: 1234 · Çıkış gecikmesi ${s.exit_delay_seconds} sn · Giriş gecikmesi ${s.entry_delay_seconds} sn`;
   $$("#state-machine div").forEach((d) => d.classList.toggle("current", d.dataset.state === s.mode));
   renderSecurityBadge(s);
+  await renderPresence();
+}
+
+async function renderPresence() {
+  const p = await api("/api/presence");
+  const me = state.me || {};
+  $("#presence-list").innerHTML = p.residents.map((r) => {
+    const mine = r.user_id === me.id;
+    const canEdit = mine || me.role === "admin";
+    const since = r.since ? ` · ${fmtTime(r.since)}` : "";
+    return `<li><span>${r.home ? "🏠" : "🚗"} <b>${esc(r.name)}</b>${mine ? " (sen)" : ""}</span>
+      <span class="muted">${r.home ? "evde" : "dışarıda"}${since} · ${esc(r.source)}</span>
+      ${canEdit ? `<button class="ghost small" data-presence="${esc(r.user_id)}" data-home="${r.home ? "0" : "1"}"
+        data-mine="${mine ? 1 : 0}">${r.home ? "Çıktı" : "Geldi"}</button>` : ""}</li>`;
+  }).join("") || '<li class="muted">Hane üyesi yok</li>';
 }
 
 async function securityAction(path, body) {
@@ -506,7 +523,8 @@ async function handleEvent(e) {
   }
   if (e.topic === "security.alarm_triggered") toast(`🚨 ALARM: ${e.reason}`, "alarm");
   if (e.topic === "automation.rule_fired") toast(`⚙️ Kural çalıştı: ${e.rule_name}`);
-  if (e.topic.startsWith("security.") && state.view === "security") renderSecurity();
+  if ((e.topic.startsWith("security.") || e.topic.startsWith("presence.")) && state.view === "security") renderSecurity();
+  if (e.topic === "presence.changed") toast(`${e.home ? "🏠" : "🚗"} ${e.name} ${e.home ? "eve geldi" : "evden çıktı"}`);
   if (e.topic === "automation.rule_fired" && state.view === "rules") renderRules();
   if (state.view === "events") {
     const list = $("#event-stream");
@@ -578,6 +596,12 @@ document.addEventListener("click", async (ev) => {
   if (ds.delRule) { await attempt(() => api(`/api/rules/${ds.delRule}`, { method: "DELETE" }), "Kural silindi"); return renderRules(); }
   if (ds.mode) { await attempt(() => api("/api/energy/mode", { method: "POST", body: { mode: ds.mode } }), "Enerji modu değişti"); await loadAll(); return renderEnergy(); }
   if (ds.arm) return securityAction("/api/security/arm", { mode: ds.arm, pin: $("#pin").value });
+  if (ds.presence) {
+    const path = ds.mine === "1" ? "/api/presence/me" : `/api/presence/${ds.presence}`;
+    const r = await attempt(() => api(path, { method: "POST", body: { home: ds.home === "1" } }));
+    if (r) { toast(r.occupied ? "Varlık güncellendi" : "Ev boş — alarm otomatik kuruluyor"); renderSecurity(); }
+    return;
+  }
   if (ds.sim) {
     const [device_id, attribute] = ds.sim.split(":");
     await attempt(() => api("/api/simulate/sensor", { method: "POST", body: { device_id, attribute, value: true } }), "Sensör olayı gönderildi");
@@ -704,7 +728,7 @@ const builder = {
       name: "",
       trigger: { kind: "device", device: first?.id, attribute: Object.keys(first?.state || {})[0], op: "==",
         value: "true", time: "07:00", weekdays: [0, 1, 2, 3, 4, 5, 6], sun: "sunset", offset: 0 },
-      cond: { dark: false, notAway: false, window: false, from: "22:00", to: "06:00" },
+      cond: { dark: false, notAway: false, onlyHome: false, window: false, from: "22:00", to: "06:00" },
       actions: [{ type: "set", device: target?.id, attribute: "power", value: "true", delay: 0,
         scene: state.scenes[0]?.id || "", mode: "eco", message: "", severity: "info" }],
       cooldown: 0,
@@ -777,6 +801,7 @@ function renderBuilder() {
   const c = m.cond;
   const conds = `<label class="check"><input type="checkbox" data-b="cond.dark" ${c.dark ? "checked" : ""}>Yalnızca hava karanlıkken</label>
     <label class="check"><input type="checkbox" data-b="cond.notAway" ${c.notAway ? "checked" : ""}>Alarm “dışarıda” kuruluyken çalışmasın</label>
+    <label class="check"><input type="checkbox" data-b="cond.onlyHome" ${c.onlyHome ? "checked" : ""}>Yalnızca evde biri varken</label>
     <label class="check"><input type="checkbox" data-b="cond.window" ${c.window ? "checked" : ""}>Yalnızca şu saatler arasında</label>
     ${c.window ? `<div class="grid"><label>Başlangıç<input type="time" data-b="cond.from" value="${esc(c.from)}"></label>
       <label>Bitiş<input type="time" data-b="cond.to" value="${esc(c.to)}"></label></div>` : ""}`;
@@ -827,6 +852,7 @@ function builderToRule(m) {
   const parts = [];
   if (m.cond.dark) parts.push({ sun: "dark" });
   if (m.cond.notAway) parts.push({ not: { security_mode: "armed_away" } });
+  if (m.cond.onlyHome) parts.push({ presence: "home" });
   if (m.cond.window) parts.push({ time_between: [m.cond.from, m.cond.to] });
   const rule = { name: m.name.trim() || "Adsız kural", trigger };
   if (parts.length === 1) rule.condition = parts[0];
