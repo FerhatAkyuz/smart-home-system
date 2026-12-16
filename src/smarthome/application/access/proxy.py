@@ -72,7 +72,13 @@ class AuthorizationProxy:
         audited = self._audit is not None and (permission != Permission.VIEW or name in AUDITED_VIEW_OPERATIONS)
         signature = inspect.signature(attr)
         if audited and not self.user.can(permission):
-            self._record(name, {}, "denied", PermissionDeniedError.code)
+            # Reddi çağrı anına ertele: hedef ve parametreler de kayda geçsin
+            @functools.wraps(attr)
+            def denied(*args: Any, **kwargs: Any) -> Any:
+                self._record(name, _bind(signature, args, kwargs), "denied", PermissionDeniedError.code)
+                self._check(permission, name)
+
+            return denied
         self._check(permission, name)
         accepts_actor = "actor" in signature.parameters
 
