@@ -6,6 +6,7 @@ girdi bulursa onu en küçük karşı örneğe indirger (shrinking).
 """
 
 from datetime import date, datetime, timedelta
+from itertools import pairwise
 
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
@@ -219,3 +220,25 @@ def test_sunrise_before_sunset_outside_polar_regions(day, lat, lon):
     assert t.polar is None
     length = t.sunset - t.sunrise
     assert timedelta(hours=5) < length < timedelta(hours=19)
+
+
+# ------------------------------------------------------------- tatil modu
+@settings(max_examples=300, deadline=None)
+@given(
+    day=st.dates(min_value=date(2020, 1, 1), max_value=date(2035, 12, 31)),
+    start=st.integers(0, 24 * 60 - 2),
+    length=st.integers(1, 12 * 60),
+    n=st.integers(1, 6),
+)
+def test_vacation_plan_is_inside_window_and_never_overlaps(day, start, length, n):
+    from smarthome.domain.vacation import plan_evening
+
+    end = min(start + length, 24 * 60)
+    assume(start < end)
+    plan = plan_evening(day.isoformat(), [f"light-{i}" for i in range(n)], start, end)
+    assert any(plan.values())  # ev asla tamamen karanlık kalmaz
+    for intervals in plan.values():
+        for i in intervals:
+            assert start <= i.start < i.end <= end
+        for a, b in pairwise(intervals):
+            assert a.end <= b.start  # aynı ışık için çakışma yok
