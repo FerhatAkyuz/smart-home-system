@@ -8,9 +8,29 @@ alır.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+import re
+from datetime import datetime
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field, StrictBool
+
+
+def _iso_datetime_only(value: object) -> object:
+    """Sorgu parametresindeki tarih **ISO 8601** olmalı.
+
+    Pydantic, sayıları (``1734300000``) Unix zamanı olarak kabul eder. Sözleşme
+    ``date-time`` dediği için bu gevşeklik belgelenmemiş bir girdi biçimidir;
+    API sözleşme fuzzing'i (Schemathesis, negatif mod) bunu yakaladı.
+    """
+    if isinstance(value, (int, float)) or (isinstance(value, str) and _NUMERIC.fullmatch(value.strip())):
+        raise ValueError("Tarih ISO 8601 biçiminde olmalı (ör. 2026-12-16T23:00)")
+    return value
+
+
+_NUMERIC = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
+
+#: Yalnızca ISO 8601 kabul eden tarih tipi (sorgu parametreleri için)
+IsoDateTime = Annotated[datetime, BeforeValidator(_iso_datetime_only)]
 
 
 class ControlRequest(BaseModel):
@@ -41,7 +61,7 @@ class UpdateDeviceRequest(BaseModel):
 
 
 class OnlineRequest(BaseModel):
-    online: bool
+    online: StrictBool
 
 
 class SensorReadingRequest(BaseModel):
@@ -79,7 +99,7 @@ class DuplicateSceneRequest(BaseModel):
 
 
 class EnabledRequest(BaseModel):
-    enabled: bool
+    enabled: StrictBool
 
 
 class EnergyModeRequest(BaseModel):
@@ -89,7 +109,7 @@ class EnergyModeRequest(BaseModel):
 class BudgetRequest(BaseModel):
     monthly_budget: float | None = Field(..., gt=0, examples=[750], description="₺/ay; null → bütçeyi kapat")
     warn_at_percent: float | None = Field(None, ge=10, le=100)
-    auto_eco: bool | None = Field(None, description="Uyarıda otomatik Eko moda geç")
+    auto_eco: StrictBool | None = Field(None, description="Uyarıda otomatik Eko moda geç")
 
 
 class ArmRequest(BaseModel):
@@ -113,15 +133,15 @@ class NotificationRequest(BaseModel):
 
 
 class PresenceRequest(BaseModel):
-    home: bool = Field(..., description="true = evde, false = dışarıda")
+    home: StrictBool = Field(..., description="true = evde, false = dışarıda")
     source: Literal["manual", "geofence", "wifi"] = "manual"
 
 
 class VacationRequest(BaseModel):
-    enabled: bool
+    enabled: StrictBool
     end: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", examples=["23:30"])
     lights: list[str] | None = Field(None, description="Boş/verilmezse tüm ışıklar")
-    only_when_away: bool | None = None
+    only_when_away: StrictBool | None = None
 
 
 class CreateUserRequest(BaseModel):

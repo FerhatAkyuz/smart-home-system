@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Depends, Response
@@ -99,19 +98,19 @@ async def audit_log(
     action: str | None = None,
     outcome: str | None = None,
     target: str | None = None,
-    since: datetime | None = None,
+    since: s.IsoDateTime | None = None,
     limit: int = 100,
 ):
     return home.audit_log(actor, action, outcome, target, since, limit)
 
 
 @router.get("/audit/summary", tags=["Geçmiş"], summary="Denetim özeti: sonuç ve kullanıcı bazında sayılar")
-async def audit_summary(home: Home, since: datetime | None = None):
+async def audit_summary(home: Home, since: s.IsoDateTime | None = None):
     return home.audit_summary(since)
 
 
 @router.get("/audit.csv", tags=["Geçmiş"], summary="Denetim kaydını CSV olarak indir")
-async def audit_csv(home: Home, since: datetime | None = None):
+async def audit_csv(home: Home, since: s.IsoDateTime | None = None):
     return Response(
         home.audit_csv(since),
         media_type="text/csv; charset=utf-8",
@@ -121,7 +120,7 @@ async def audit_csv(home: Home, since: datetime | None = None):
 
 # ---------------------------------------------------------- zamanda yolculuk
 @router.get("/time-travel", tags=["Geçmiş"], summary="Evin geçmiş bir andaki durumu (ör. dün 23:00)")
-async def time_travel(at: datetime, home: Home):
+async def time_travel(at: s.IsoDateTime, home: Home):
     """Olay deposundaki değişiklikler sondan başa geri sarılarak hesaplanır.
 
     ``at`` saat dilimi içermiyorsa sunucunun yerel saati kabul edilir.
@@ -198,13 +197,17 @@ async def redo(home: Home):
 
 @router.get("/events", tags=["Geçmiş"], summary="Domain olayları (kalıcı, filtrelenebilir)")
 async def events(
-    home: Home, limit: int = 50, topic: str | None = None, device_id: str | None = None, since: datetime | None = None
+    home: Home,
+    limit: int = 50,
+    topic: str | None = None,
+    device_id: str | None = None,
+    since: s.IsoDateTime | None = None,
 ):
     return home.recent_events(limit, topic, device_id, since)
 
 
 @router.get("/events/stats", tags=["Geçmiş"], summary="Olay sayıları (konu bazında)")
-async def event_stats(home: Home, since: datetime | None = None):
+async def event_stats(home: Home, since: s.IsoDateTime | None = None):
     return home.event_stats(since)
 
 
