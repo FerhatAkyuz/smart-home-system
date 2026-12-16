@@ -289,6 +289,23 @@
           </div>
           <p id="backup-result" class="muted"></p>
         </div>
+        <div class="card">
+          <div class="row between wrap">
+            <h3>Denetim Kaydı <small class="muted">(kim, neyi, hangi sonuçla yaptı)</small></h3>
+            <div class="row">
+              <label class="sr-only" for="audit-outcome">Sonuç filtresi</label>
+              <select id="audit-outcome">
+                <option value="">Tüm sonuçlar</option>
+                <option value="ok">✅ Başarılı</option>
+                <option value="denied">⛔ Yetkisiz deneme</option>
+                <option value="error">⚠️ Hatalı</option>
+              </select>
+              <button id="audit-csv" class="ghost">⬇️ CSV</button>
+            </div>
+          </div>
+          <p id="audit-summary" class="muted"></p>
+          <ul id="audit-list" class="event-list compact"></ul>
+        </div>
       </section>
     </main>
   </div>

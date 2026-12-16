@@ -553,7 +553,34 @@ async function renderUsers() {
     ${u.id !== state.me.id ? `<button class="ghost small" data-reset-user="${esc(u.id)}">Yeni anahtar</button>
       ${u.disabled ? "" : `<button class="ghost small" data-revoke-user="${esc(u.id)}">İptal et</button>`}
       <button class="ghost small" data-del-user="${esc(u.id)}">Sil</button>` : ""}</div>`).join("");
+  await renderAudit();
 }
+
+const OUTCOME_ICON = { ok: "✅", denied: "⛔", error: "⚠️" };
+
+async function renderAudit() {
+  const outcome = $("#audit-outcome").value;
+  const [rows, summary] = await Promise.all([
+    api(`/api/audit?limit=60${outcome ? `&outcome=${outcome}` : ""}`), api("/api/audit/summary"),
+  ]);
+  const o = summary.by_outcome;
+  $("#audit-summary").textContent = `${summary.total} kayıt · ${o.ok} başarılı · ${o.denied} yetkisiz deneme · ${o.error} hatalı`;
+  $("#audit-list").innerHTML = rows.map((r) => `<li><span class="time">${fmtTime(r.occurred_at)}</span>
+    <span aria-label="${esc(r.outcome)}">${OUTCOME_ICON[r.outcome] || ""}</span>
+    <span><b>${esc(r.actor)}</b> <span class="muted">(${esc(r.role)})</span> · ${esc(r.action)}${r.target ? ` → <code>${esc(r.target)}</code>` : ""}
+    ${r.error_code ? `<span class="error">${esc(r.error_code)}</span>` : ""}</span></li>`).join("")
+    || '<li class="muted">Kayıt yok</li>';
+}
+
+$("#audit-outcome").onchange = () => renderAudit();
+$("#audit-csv").onclick = async () => {
+  const res = await fetch("/api/audit.csv", { headers: { Authorization: `Bearer ${state.token}` } });
+  if (!res.ok) return toast("CSV indirilemedi", "error");
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: "denetim-kaydi.csv" });
+  a.click();
+  URL.revokeObjectURL(url);
+};
 
 // ------------------------------------------------------------ WebSocket
 function connectSocket() {
