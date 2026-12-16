@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smarthome-air-purifier"
+version = "0.1.0"
+description = "Akıllı Ev Sistemi için örnek eklenti: hava temizleyici cihaz türü"
+requires-python = ">=3.11"
+dependencies = ["smarthome"]
+
+# Uygulama açılışta bu grubu tarar ve register(registrar) fonksiyonunu çağırır.
+[project.entry-points."smarthome.plugins"]
+air_purifier = "smarthome_air_purifier:register"
