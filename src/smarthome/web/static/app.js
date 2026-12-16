@@ -434,7 +434,37 @@ async function renderSecurity() {
   $$("#state-machine div").forEach((d) => d.classList.toggle("current", d.dataset.state === s.mode));
   renderSecurityBadge(s);
   await renderPresence();
+  await renderVacation();
 }
+
+const hm = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+
+async function renderVacation() {
+  const v = await api("/api/vacation");
+  const toggle = $("#vacation-toggle");
+  toggle.checked = v.enabled;
+  toggle.disabled = !can("manage_security");
+  const start = hm(v.plan.window.start), end = hm(v.plan.window.end);
+  const span = Math.max(end - start, 1);
+  const rows = Object.entries(v.plan.lights).map(([id, intervals]) => {
+    const name = state.devices.get(id)?.name ?? id;
+    const bars = intervals.map((i) => {
+      const left = ((hm(i.on) - start) / span) * 100, width = ((hm(i.off) - hm(i.on)) / span) * 100;
+      return `<span class="bar" style="left:${left}%;width:${width}%" title="${i.on}–${i.off}"></span>`;
+    }).join("");
+    const text = intervals.map((i) => `${i.on}–${i.off}`).join(", ") || "yanmayacak";
+    return `<div class="plan-row"><span class="plan-name">${esc(name)}</span>
+      <span class="plan-track" role="img" aria-label="${esc(name)}: ${text}">${bars}</span></div>`;
+  }).join("");
+  $("#vacation-plan").innerHTML = `<p class="muted">Bu akşamın planı · ${v.plan.window.start}–${v.plan.window.end}
+    ${v.enabled ? "" : "(mod kapalı — önizleme)"}</p>${rows}`;
+}
+
+$("#vacation-toggle").onchange = async (e) => {
+  const r = await attempt(() => api("/api/vacation", { method: "PUT", body: { enabled: e.target.checked } }));
+  if (r) toast(r.enabled ? "🧳 Tatil modu açık" : "Tatil modu kapatıldı");
+  renderVacation();
+};
 
 async function renderPresence() {
   const p = await api("/api/presence");
