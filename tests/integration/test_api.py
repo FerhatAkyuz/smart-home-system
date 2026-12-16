@@ -147,7 +147,7 @@ def test_scenes_endpoints(client):
 
 def test_rules_endpoints(client):
     rules = client.get("/api/rules", headers=GUEST).json()
-    assert len(rules) == 8
+    assert len(rules) == 9
     rule = {
         "name": "Mutfak sabah",
         "trigger": {"time": "06:30"},

@@ -105,6 +105,14 @@ RULES: list[dict[str, Any]] = [
         "actions": [{"type": "set", "device_id": "light-bahce", "attribute": "power", "value": False}],
     },
     {
+        "id": "wake-up-light",
+        "name": "Uyandırma ışığı (gün doğumu simülasyonu)",
+        "trigger": {"time": "06:45", "weekdays": [0, 1, 2, 3, 4]},
+        "actions": [
+            {"type": "fade", "device_id": "light-yatak", "to": 100, "duration_seconds": 900, "curve": "perceptual"}
+        ],
+    },
+    {
         "id": "weekday-morning",
         "name": "Hafta içi sabah rutini",
         "trigger": {"time": "07:00", "weekdays": [0, 1, 2, 3, 4]},

@@ -67,6 +67,21 @@ async def remove_device(device_id: str, home: Home):
     return Response(status_code=204)
 
 
+@router.post("/devices/{device_id}/fade", summary="Yumuşak geçiş başlat (ör. 15 dk'da %100'e)")
+async def fade_device(device_id: str, body: s.FadeRequest, home: Home):
+    return home.fade_device(device_id, body.to, body.duration_seconds, body.attribute, body.curve)
+
+
+@router.delete("/devices/{device_id}/fade", status_code=204, summary="Süren yumuşak geçişi durdur")
+async def cancel_fade(device_id: str, home: Home, attribute: str = "brightness"):
+    home.cancel_transition(device_id, attribute)
+
+
+@router.get("/transitions", summary="Süren yumuşak geçişler ve ilerlemeleri")
+async def list_transitions(home: Home):
+    return home.list_transitions()
+
+
 @router.post("/devices/{device_id}/control", summary="Cihaz özniteliğini değiştir (Command, geri alınabilir)")
 async def control_device(
     device_id: str,

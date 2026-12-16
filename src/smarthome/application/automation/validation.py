@@ -73,6 +73,16 @@ class RuleValidator:
                 spec.coerce(action["attribute"], action["value"])
             except SmartHomeError as exc:
                 raise RuleParseError(f"{index}. eylem: {exc}") from None
+        elif kind == "fade":
+            device = self._device(action["device_id"], f"{index}. eylem")
+            attribute = action.get("attribute", "brightness")
+            spec = device.ATTRIBUTES.get(attribute)
+            if spec is None or spec.kind not in (int, float) or not spec.writable:
+                raise RuleParseError(f"{index}. eylem: {device.id}.{attribute} yumuşak geçişe uygun değil")
+            try:
+                spec.coerce(attribute, action["to"])
+            except SmartHomeError as exc:
+                raise RuleParseError(f"{index}. eylem: {exc}") from None
         elif kind == "scene" and self.scene_actions(action["scene_id"]) is None:
             raise RuleParseError(f"{index}. eylem: '{action['scene_id']}' sahnesi bulunamadı")
         elif kind == "energy_mode" and action["mode"] not in set(self.energy_modes()):
@@ -91,6 +101,8 @@ class RuleValidator:
         for action in rule.actions:
             if action["type"] == "set":
                 writes.add((action["device_id"], action["attribute"]))
+            elif action["type"] == "fade":
+                writes.add((action["device_id"], action.get("attribute", "brightness")))
             elif action["type"] == "scene":
                 for a in self.scene_actions(action["scene_id"]) or []:
                     writes.add((a["device_id"], a["attribute"]))

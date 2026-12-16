@@ -21,6 +21,13 @@ class ControlRequest(BaseModel):
     )
 
 
+class FadeRequest(BaseModel):
+    to: float = Field(..., examples=[100])
+    duration_seconds: int = Field(..., ge=0, le=10800, examples=[900])
+    attribute: str = "brightness"
+    curve: Literal["linear", "perceptual"] | None = None
+
+
 class AddDeviceRequest(BaseModel):
     type: str = Field(..., examples=["light"])
     name: str = Field(..., min_length=1, max_length=60, examples=["Garaj Lambası"])

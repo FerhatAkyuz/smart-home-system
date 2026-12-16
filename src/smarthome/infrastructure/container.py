@@ -43,6 +43,7 @@ from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.application.sun import SunService
+from smarthome.application.transitions import TransitionService
 from smarthome.application.vacation import VacationService
 from smarthome.domain.security import SecuritySystem
 from smarthome.infrastructure.channels import email_channel, push_channel, sms_channel
@@ -85,6 +86,7 @@ class Container:
     presence: PresenceService | None = None
     auto_arm: AutoArmPolicy | None = None
     vacation: VacationService | None = None
+    transitions: TransitionService | None = None
     channels: dict = field(default_factory=dict)
     database: object | None = None
 
@@ -93,6 +95,8 @@ class Container:
         self._beats = getattr(self, "_beats", 0) + 1
         self.scheduler.tick()
         self.security.tick()
+        if self.transitions is not None:
+            self.transitions.tick()
         self.health.tick()
         if self.energy.meter is not None:
             self.energy.meter.update()
@@ -183,10 +187,17 @@ def build_container(
         devices, store, bus, occupied=lambda: presence.occupied, clock=clock, sunset_minute=sunset_minute
     )
     health = DeviceHealthMonitor(devices, bus, clock=clock, sensor_timeout_seconds=settings.sensor_timeout_seconds)
+    transitions = TransitionService(devices, store, clock=clock)
     executor = ActionExecutor()
     executor.register("set", lambda a, actor: devices.set_attribute(a["device_id"], a["attribute"], a["value"]))
     executor.register("scene", lambda a, actor: scenes.activate(a["scene_id"], actor=actor))
     executor.register("energy_mode", lambda a, actor: energy.apply(a["mode"], actor=actor))
+    executor.register(
+        "fade",
+        lambda a, actor: transitions.start(
+            a["device_id"], a["to"], a["duration_seconds"], a.get("attribute", "brightness"), a.get("curve")
+        ),
+    )
     executor.register(
         "notify",
         lambda a, actor: notifications.notify(a.get("title", "Otomasyon"), a["message"], a.get("severity", "info")),
@@ -239,6 +250,7 @@ def build_container(
         token_ttl_days=settings.token_ttl_days,
         presence=presence,
         vacation=vacation,
+        transitions=transitions,
     )
     simulator = HomeSimulator(devices, bus, seed=simulator_seed, clock=clock)
 
@@ -268,6 +280,7 @@ def build_container(
         presence,
         auto_arm,
         vacation,
+        transitions,
         channels,
         database,
     )

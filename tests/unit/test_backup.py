@@ -22,7 +22,7 @@ def c():
 def test_export_contains_configuration_but_no_secrets(c):
     data = c.facade.export_backup()
     assert data["format"] == "smarthome-backup" and data["format_version"] == 1
-    assert len(data["rooms"]) == 7 and len(data["devices"]) == 24 and len(data["rules"]) == 8
+    assert len(data["rooms"]) == 7 and len(data["devices"]) == 24 and len(data["rules"]) == 9
     text = json.dumps(data, ensure_ascii=False)
     assert "token" not in text and "admin-token" not in text and "users" not in data
     assert all("fire_count" not in r for r in data["rules"])
@@ -37,7 +37,7 @@ def test_round_trip_to_a_fresh_installation(c, tmp_path):
     fresh = build_container(SettingsData(simulation=False, seed=False, db_path=str(tmp_path / "new.db")))
     assert fresh.devices.list() == []
     summary = fresh.backup.restore(backup)
-    assert summary == {"rooms": 8, "devices": 25, "scenes": 4, "rules": 8, "dry_run": False}
+    assert summary == {"rooms": 8, "devices": 25, "scenes": 4, "rules": 9, "dry_run": False}
     assert fresh.devices.get("light-salon").get("color") == "#123456"
     assert fresh.devices.get("light-salon").vendor == "lumi"
     assert any(r.id == "garaj" for r in fresh.rooms.list())

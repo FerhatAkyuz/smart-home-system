@@ -36,7 +36,7 @@ from smarthome.application.automation.triggers import EventTrigger, SunTrigger, 
 from smarthome.domain.exceptions import InvalidValueError
 
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-ACTION_TYPES = {"set", "scene", "notify", "energy_mode"}
+ACTION_TYPES = {"set", "scene", "notify", "energy_mode", "fade"}
 
 
 class RuleParseError(InvalidValueError):
@@ -125,6 +125,7 @@ def parse_action(data: dict) -> dict:
         "scene": ("scene_id",),
         "notify": ("message",),
         "energy_mode": ("mode",),
+        "fade": ("device_id", "to", "duration_seconds"),
     }[data["type"]]
     missing = [k for k in required if k not in data]
     if missing:
@@ -132,6 +133,12 @@ def parse_action(data: dict) -> dict:
     delay = data.get("delay_seconds", 0)
     if isinstance(delay, bool) or not isinstance(delay, int) or not 0 <= delay <= 86400:
         raise RuleParseError("delay_seconds 0-86400 arası tam sayı olmalı")
+    if data["type"] == "fade":
+        duration = data["duration_seconds"]
+        if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 10800:
+            raise RuleParseError("duration_seconds 0-10800 arası tam sayı olmalı")
+        if data.get("curve", "perceptual") not in ("linear", "perceptual"):
+            raise RuleParseError("curve 'linear' veya 'perceptual' olmalı")
     return dict(data)
 
 

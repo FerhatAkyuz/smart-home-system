@@ -31,6 +31,7 @@ from smarthome.application.scenes import SceneService
 from smarthome.application.scheduler import Scheduler
 from smarthome.application.security import SecurityService
 from smarthome.application.sun import SunService
+from smarthome.application.transitions import TransitionService
 from smarthome.application.vacation import VacationService
 from smarthome.domain.devices.base import Device
 from smarthome.domain.exceptions import AuthenticationError, InvalidValueError
@@ -62,7 +63,9 @@ class SmartHomeFacade:
         token_ttl_days: int = 90,
         presence: PresenceService | None = None,
         vacation: VacationService | None = None,
+        transitions: TransitionService | None = None,
     ) -> None:
+        self._transitions = transitions
         self._vacation = vacation
         self._clock = clock
         self._presence = presence
@@ -414,6 +417,30 @@ class SmartHomeFacade:
     def set_presence(self, user_id: str, home: bool, source: str = "manual") -> dict:
         """Yönetici başka bir hane üyesinin durumunu düzeltir."""
         return self._presence_service().set(user_id, home, source)
+
+    # ======================================================= yumuşak geçiş
+    def _transition_service(self) -> TransitionService:
+        if self._transitions is None:
+            raise InvalidValueError("Yumuşak geçiş etkin değil")
+        return self._transitions
+
+    @requires(Permission.CONTROL_DEVICES)
+    def fade_device(
+        self,
+        device_id: str,
+        target: float,
+        duration_seconds: int,
+        attribute: str = "brightness",
+        curve: str | None = None,
+    ) -> dict:
+        return self._transition_service().start(device_id, target, duration_seconds, attribute, curve)
+
+    def list_transitions(self) -> list[dict]:
+        return self._transition_service().list()
+
+    @requires(Permission.CONTROL_DEVICES)
+    def cancel_transition(self, device_id: str, attribute: str = "brightness") -> bool:
+        return self._transition_service().cancel(device_id, attribute)
 
     # ============================================================ tatil modu
     def _vacation_service(self) -> VacationService:
