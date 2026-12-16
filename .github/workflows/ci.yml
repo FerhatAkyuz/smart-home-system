@@ -28,6 +28,13 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
+        tz: ["UTC"]
+        include:
+          # Saat dilimi bağımlı testleri yakalamak için uç bir dilim (UTC+14)
+          - python-version: "3.13"
+            tz: "Pacific/Kiritimati"
+    env:
+      TZ: ${{ matrix.tz }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -78,7 +78,7 @@ class TestScheduler:
 class TestDelayedRuleActions:
     def test_motion_light_turns_off_after_inactivity_and_retrigger_extends(self):
         clock = Clock()
-        c = build_container(SettingsData(simulation=False), clock=clock)
+        c = build_container(SettingsData(simulation=False, utc_offset_hours=3), clock=clock)
         c.devices.report("motion-giris", "motion", True)
         light = c.devices.get("light-giris")
         assert light.get("power")
@@ -96,7 +96,7 @@ class TestDelayedRuleActions:
 
     def test_deleting_rule_cancels_its_timers(self):
         clock = Clock()
-        c = build_container(SettingsData(simulation=False), clock=clock)
+        c = build_container(SettingsData(simulation=False, utc_offset_hours=3), clock=clock)
         c.devices.report("motion-giris", "motion", True)
         c.facade.delete_rule("night-entry-light")
         assert c.facade.list_timers() == []
@@ -175,7 +175,9 @@ class TestPersistentTimers:
 
 def test_rule_timer_survives_restart_with_sqlite(tmp_path):
     clock = Clock()
-    settings = SettingsData(simulation=False, db_path=str(tmp_path / "home.db"))
+    # İstanbul saati sabit: "gece giriş ışığı" kuralı hava karanlıkken çalışır; sonuç makinenin
+    # yerel saat diliminden (CI matrisi UTC+14 dahil) bağımsız olmalı
+    settings = SettingsData(simulation=False, db_path=str(tmp_path / "home.db"), utc_offset_hours=3)
     c1 = build_container(settings, clock=clock)
     c1.devices.report("motion-giris", "motion", True)  # ışık açılır, 120 sn'lik kapatma zamanlayıcısı
     assert c1.devices.get("light-giris").get("power") is True

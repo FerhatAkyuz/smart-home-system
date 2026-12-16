@@ -18,7 +18,9 @@ from smarthome.infrastructure.container import build_container
 def c():
     clock = {"now": datetime(2026, 12, 13, 23, 0)}
     container = build_container(
-        SettingsData(exit_delay_seconds=0, entry_delay_seconds=0), clock=lambda: clock["now"], simulator_seed=7
+        SettingsData(exit_delay_seconds=0, entry_delay_seconds=0, utc_offset_hours=3),
+        clock=lambda: clock["now"],
+        simulator_seed=7,
     )
     container.clock = clock
     return container
@@ -184,7 +186,9 @@ def test_alarm_delays_through_container_heartbeat():
     from datetime import timedelta
 
     clock = {"now": datetime(2026, 12, 13, 12, 0)}
-    c = build_container(SettingsData(exit_delay_seconds=10, entry_delay_seconds=5), clock=lambda: clock["now"])
+    c = build_container(
+        SettingsData(exit_delay_seconds=10, entry_delay_seconds=5, utc_offset_hours=3), clock=lambda: clock["now"]
+    )
     admin = as_user(c, "admin-token")
     assert admin.arm_security("away", "1234")["mode"] == "arming"
     clock["now"] += timedelta(seconds=10)

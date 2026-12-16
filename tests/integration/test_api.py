@@ -18,7 +18,8 @@ GUEST = {"Authorization": "Bearer guest-token"}
 @pytest.fixture
 def client():
     container = build_container(
-        SettingsData(simulation=False, exit_delay_seconds=0, entry_delay_seconds=0),
+        # İstanbul saati sabit (23:00 = karanlık); makinenin saat diliminden bağımsız
+        SettingsData(simulation=False, exit_delay_seconds=0, entry_delay_seconds=0, utc_offset_hours=3),
         clock=lambda: datetime(2026, 12, 13, 23, 0),
     )
     with TestClient(create_app(container)) as c:
