@@ -33,7 +33,7 @@ const RULE_EXAMPLE = {
 
 const state = {
   token: localStorage.getItem("smarthome.token"),
-  me: null, devices: new Map(), rooms: [], scenes: [], roomFilter: "all", view: "dashboard",
+  me: null, devices: new Map(), rooms: [], scenes: [], roomFilter: "all", view: viewFromHash() || "dashboard",
   powerHistory: [], ws: null, catalog: [],
 };
 
@@ -65,6 +65,7 @@ async function api(path, { method = "GET", body } = {}) {
 function toast(message, kind = "") {
   const el = document.createElement("div");
   el.className = `toast ${kind}`;
+  if (kind === "alarm" || kind === "error") el.setAttribute("role", "alert"); // hemen okunsun
   el.textContent = message;
   $("#toasts").appendChild(el);
   setTimeout(() => el.remove(), kind === "alarm" ? 8000 : 3500);
@@ -150,17 +151,29 @@ function renderSecurityBadge(sec) {
 }
 
 // ------------------------------------------------------------ görünümler
+function viewFromHash() {
+  const view = location.hash.slice(1);
+  return ["dashboard", "devices", "scenes", "rules", "energy", "security", "notifications", "events", "users"]
+    .includes(view) ? view : null;
+}
+
 const VIEW_TITLES = {
   dashboard: "Panel", devices: "Cihazlar", scenes: "Sahneler", rules: "Otomasyon", energy: "Enerji",
   security: "Güvenlik", notifications: "Bildirimler", events: "Olay Akışı", users: "Kullanıcılar",
 };
 
-function showView(view) {
+function showView(view, { focus = false } = {}) {
   state.view = view;
   $$(".view").forEach((v) => v.classList.add("hidden"));
   $(`#view-${view}`).classList.remove("hidden");
-  $$("nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
+  $$("nav a").forEach((a) => {
+    const active = a.dataset.view === view;
+    a.classList.toggle("active", active);
+    if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
   $("#view-title").textContent = VIEW_TITLES[view];
+  document.title = `${VIEW_TITLES[view]} · Akıllı Ev`;
+  if (focus) $("#view-title").focus(); // ekran okuyucu yeni sayfanın başlığını okur
   ({
     dashboard: renderDashboard, devices: renderDevices, scenes: renderScenes, rules: renderRules,
     energy: renderEnergy, security: renderSecurity, notifications: renderNotifications,
@@ -196,8 +209,12 @@ function renderDevices() {
   $("#rooms").innerHTML = html;
 }
 
+const ATTR_LABELS = { power: "açık", locked: "kilitli", recording: "kayıt", armed: "kurulu", open: "açık" };
+
 function toggle(id, attr, checked, disabled = false) {
+  const name = state.devices.get(id)?.name ?? id;
   return `<label class="switch"><input type="checkbox" data-id="${esc(id)}" data-attr="${attr}"
+    aria-label="${esc(name)}: ${esc(ATTR_LABELS[attr] || attr)}"
     ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}><span></span></label>`;
 }
 
@@ -209,7 +226,8 @@ function deviceCard(d) {
   switch (d.type) {
     case "light":
       head = toggle(d.id, "power", s.power);
-      body = `<input type="range" min="0" max="100" value="${s.brightness}" data-id="${id}" data-attr="brightness">
+      body = `<input type="range" min="0" max="100" value="${s.brightness}" data-id="${id}" data-attr="brightness"
+        aria-label="${esc(d.name)} parlaklığı" aria-valuetext="%${s.brightness}">
         <div class="meta"><span>Parlaklık %${s.brightness}</span>
         <button class="ghost small" data-fade="${id}" data-to="${s.power ? 0 : 100}"
           title="${s.power ? "30 saniyede yavaşça söndür" : "30 saniyede yavaşça yak"}">${s.power ? "🌙 Yavaşça söndür" : "🌅 Yavaşça yak"}</button>
@@ -221,7 +239,7 @@ function deviceCard(d) {
         <div class="stepper"><button class="ghost" data-step="-0.5" data-id="${id}">−</button>
           <b>Hedef ${s.target_temperature.toFixed(1)}°C</b>
           <button class="ghost" data-step="0.5" data-id="${id}">+</button></div>
-        <select data-id="${id}" data-attr="mode">${["off", "heat", "cool", "auto", "eco"].map((m) =>
+        <select data-id="${id}" data-attr="mode" aria-label="${esc(d.name)} modu">${["off", "heat", "cool", "auto", "eco"].map((m) =>
           `<option ${m === s.mode ? "selected" : ""}>${m}</option>`).join("")}</select>`;
       break;
     case "door_lock":
@@ -238,7 +256,8 @@ function deviceCard(d) {
         <span>${s.recording ? "🔴 Kayıtta" : "Kayıt kapalı"}</span></div>`;
       break;
     case "blinds":
-      body = `<input type="range" min="0" max="100" value="${s.position}" data-id="${id}" data-attr="position">
+      body = `<input type="range" min="0" max="100" value="${s.position}" data-id="${id}" data-attr="position"
+        aria-label="${esc(d.name)} konumu" aria-valuetext="%${s.position}">
         <div class="meta"><span>Açıklık %${s.position}</span></div>`;
       break;
     case "temperature_sensor":
@@ -339,7 +358,8 @@ async function renderRules() {
   $("#rule-create").disabled = !manage;
 }
 
-const toggleRule = (r) => `<label class="switch"><input type="checkbox" data-rule-toggle="${esc(r.id)}" ${r.enabled ? "checked" : ""}><span></span></label>`;
+const toggleRule = (r) => `<label class="switch"><input type="checkbox" data-rule-toggle="${esc(r.id)}" ${r.enabled ? "checked" : ""}
+  aria-label="${esc(r.name)} kuralı etkin"><span></span></label>`;
 
 function describeTrigger(t) {
   if (t.sun) {
@@ -693,7 +713,11 @@ document.addEventListener("click", async (ev) => {
   if (!t) return;
   const ds = t.dataset;
   if (ds.token) return login(ds.token);
-  if (ds.view) return showView(ds.view);
+  if (ds.view) {
+    ev.preventDefault();
+    history.replaceState(null, "", `#${ds.view}`); // derin bağlantı: yenilemede aynı sayfa açılır
+    return showView(ds.view, { focus: true });
+  }
   if (ds.room) { state.roomFilter = ds.room; return renderDevices(); }
   if (ds.scene) return activateScene(ds.scene);
   if (ds.step) {
@@ -842,6 +866,7 @@ $("#device-form").addEventListener("submit", async (e) => {
   if (d) { state.devices.set(d.id, d); $("#dev-name").value = ""; renderDevices(); }
 });
 window.addEventListener("resize", () => showView(state.view));
+window.addEventListener("hashchange", () => { const v = viewFromHash(); if (v && v !== state.view) showView(v, { focus: true }); });
 
 // ------------------------------------------------------- görsel kural oluşturucu
 // Form → kural JSON'u. Sunucu aynı JSON'u Interpreter ile ayrıştırıp doğrular;

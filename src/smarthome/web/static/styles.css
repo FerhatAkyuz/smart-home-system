@@ -7,7 +7,8 @@
   --muted: #8a94a8;
   --accent: #f5a524;
   --accent-2: #3fb6a8;
-  --danger: #e5484d;
+  --danger: #ef6467; /* koyu zeminlerde metin (≥ 4.9:1, WCAG AA) */
+  --danger-strong: #c42b30; /* beyaz metinli zemin (kontrast 5.6:1, WCAG AA) */
   --ok: #46a758;
   --warn: #f5a524;
   --radius: 14px;
@@ -33,7 +34,7 @@ button:hover { filter: brightness(1.1); }
 button:disabled { opacity: .4; cursor: not-allowed; }
 button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
 button.ghost:hover { background: var(--panel-2); }
-button.danger { background: var(--danger); color: #fff; }
+button.danger { background: var(--danger-strong); color: #fff; }
 button.small { padding: 5px 10px; font-size: 12px; }
 input, select, textarea { width: 100%; margin-bottom: 10px; }
 textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12px; resize: vertical; }
@@ -69,7 +70,7 @@ nav a { padding: 10px 12px; border-radius: 10px; cursor: pointer; color: var(--m
   display: flex; align-items: center; justify-content: space-between; }
 nav a:hover { background: var(--panel-2); color: var(--text); }
 nav a.active { background: var(--panel-2); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
-.pill { background: var(--danger); color: #fff; border-radius: 99px; font-size: 11px; padding: 1px 7px; }
+.pill { background: var(--danger-strong); color: #fff; border-radius: 99px; font-size: 11px; padding: 1px 7px; }
 .sidebar-footer { border-top: 1px solid var(--line); padding-top: 12px; display: flex;
   justify-content: space-between; align-items: center; gap: 8px; }
 .me b { display: block; } .me small { color: var(--muted); }
@@ -185,7 +186,7 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .toast { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px;
   max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: slide .25s ease-out; }
 .toast.error { border-color: var(--danger); }
-.toast.alarm { background: var(--danger); border-color: var(--danger); color: #fff; }
+.toast.alarm { background: var(--danger-strong); border-color: var(--danger-strong); color: #fff; }
 @keyframes slide { from { transform: translateY(12px); opacity: 0; } }
 
 @media (max-width: 900px) {
@@ -248,3 +249,21 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .budget-bar.bad .spent { background: #f85149; }
 .budget-bar .projected { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--text, #e6edf3); }
 b.ok { color: #3fb950; } b.warn { color: #f5b342; } b.bad { color: #f85149; }
+
+
+/* ---------------------------------------------------------- erişilebilirlik */
+/* Klavye ile gezinenler odaklanan öğeyi her zaman görür (fare tıklamasında halka çıkmaz) */
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.switch input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+#view-title:focus, main:focus { outline: none; }
+
+/* "İçeriğe atla": yalnızca klavye odağında görünür, menüyü atlayıp içeriğe geçirir */
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 1000; padding: 10px 14px; border-radius: 8px;
+  background: var(--accent); color: #111; font-weight: 600; text-decoration: none; transition: top .15s; }
+.skip-link:focus { top: 12px; }
+
+/* Hareket hassasiyeti olanlar için animasyonları kapat (vestibüler bozukluklar) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}

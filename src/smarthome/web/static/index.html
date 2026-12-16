@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#main-content">İçeriğe atla</a>
   <!-- Giriş ekranı -->
   <section id="login" class="login hidden">
     <div class="login-card">
@@ -19,6 +20,7 @@
         <button data-token="guest-token"><span>🧳</span><b>Misafir</b><small>Misafir</small></button>
       </div>
       <form id="token-form">
+        <label for="token-input" class="sr-only">Erişim anahtarı</label>
         <input id="token-input" placeholder="veya erişim anahtarı girin" autocomplete="off" />
         <button type="submit">Giriş</button>
       </form>
@@ -30,31 +32,31 @@
   <div id="app" class="app hidden">
     <aside class="sidebar">
       <div class="brand"><span>🏠</span><b id="home-name">Akıllı Ev</b></div>
-      <nav>
-        <a data-view="dashboard" class="active">📊 Panel</a>
-        <a data-view="devices">💡 Cihazlar</a>
-        <a data-view="scenes">🎬 Sahneler</a>
-        <a data-view="rules">⚙️ Otomasyon</a>
-        <a data-view="energy">⚡ Enerji</a>
-        <a data-view="security">🛡️ Güvenlik</a>
-        <a data-view="notifications">🔔 Bildirimler <span id="nav-unread" class="pill hidden"></span></a>
-        <a data-view="events">📜 Olay Akışı</a>
-        <a data-view="users" class="admin-only">👥 Kullanıcılar</a>
+      <nav aria-label="Ana menü">
+        <a href="#dashboard" data-view="dashboard" class="active" aria-current="page">📊 Panel</a>
+        <a href="#devices" data-view="devices">💡 Cihazlar</a>
+        <a href="#scenes" data-view="scenes">🎬 Sahneler</a>
+        <a href="#rules" data-view="rules">⚙️ Otomasyon</a>
+        <a href="#energy" data-view="energy">⚡ Enerji</a>
+        <a href="#security" data-view="security">🛡️ Güvenlik</a>
+        <a href="#notifications" data-view="notifications">🔔 Bildirimler <span id="nav-unread" class="pill hidden"></span></a>
+        <a href="#events" data-view="events">📜 Olay Akışı</a>
+        <a href="#users" data-view="users" class="admin-only">👥 Kullanıcılar</a>
       </nav>
       <div class="sidebar-footer">
         <div id="me" class="me"></div>
         <div class="row">
-          <button id="rotate-token" class="ghost small" title="Erişim anahtarımı yenile">🔑</button>
+          <button id="rotate-token" class="ghost small" title="Erişim anahtarımı yenile" aria-label="Erişim anahtarımı yenile">🔑</button>
           <button id="logout" class="ghost small">Çıkış</button>
         </div>
       </div>
     </aside>
 
-    <main>
+    <main id="main-content" tabindex="-1">
       <header class="topbar">
         <div class="topbar-left">
-          <h2 id="view-title">Panel</h2>
-          <span id="ws-status" class="dot off" title="Canlı bağlantı"></span>
+          <h2 id="view-title" tabindex="-1">Panel</h2>
+          <span id="ws-status" class="dot off" title="Canlı bağlantı" role="img" aria-label="Canlı bağlantı durumu"></span>
         </div>
         <div class="topbar-right">
           <span id="security-badge" class="badge"></span>
@@ -124,7 +126,7 @@
             <div id="tab-builder">
               <div id="rule-builder" class="builder"></div>
               <p class="muted small-text">Oluşan kural (sunucuda aynı JSON dilinde doğrulanır):</p>
-              <pre id="rule-preview" class="preview"></pre>
+              <pre id="rule-preview" class="preview" tabindex="0" aria-label="Oluşan kural JSON önizlemesi"></pre>
               <div class="row">
                 <button id="builder-save">Kuralı Kaydet</button>
                 <button id="builder-to-json" class="ghost">JSON'da düzenle</button>
@@ -133,6 +135,7 @@
             </div>
             <div id="tab-json" class="hidden">
               <p class="muted">Tetikleyici → Koşul (Specification) → Eylemler</p>
+              <label for="rule-json" class="sr-only">Kural JSON</label>
               <textarea id="rule-json" rows="16" spellcheck="false"></textarea>
               <div class="row">
                 <button id="rule-create">Kuralı Kaydet</button>
@@ -193,7 +196,8 @@
             <h3 id="security-mode">–</h3>
             <p id="security-reason" class="error"></p>
             <div class="keypad">
-              <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" />
+              <label for="pin" class="sr-only">Alarm PIN kodu</label>
+              <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" autocomplete="off" />
               <div class="row">
                 <button data-arm="home">🏠 Evde Kur</button>
                 <button data-arm="away">🚗 Dışarıda Kur</button>
@@ -265,7 +269,7 @@
         </div>
         <div class="card">
           <h3>Canlı Olay Akışı <small class="muted">(EventBus → WebSocket)</small></h3>
-          <ul id="event-stream" class="event-list mono"></ul>
+          <ul id="event-stream" class="event-list mono" tabindex="0" aria-label="Canlı olay akışı"></ul>
         </div>
         <div class="card">
           <h3>Komut Geçmişi <small class="muted">(Command / Audit)</small></h3>
@@ -281,7 +285,9 @@
           </div>
           <div class="card">
             <h3>Yeni Kullanıcı</h3>
+            <label for="new-user-name" class="sr-only">Kullanıcı adı</label>
             <input id="new-user-name" placeholder="Ad" />
+            <label for="new-user-role" class="sr-only">Rol</label>
             <select id="new-user-role">
               <option value="member">Üye</option>
               <option value="guest">Misafir</option>
@@ -337,7 +343,7 @@
     </form>
   </dialog>
 
-  <div id="toasts"></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
   <script src="/static/app.js"></script>
 </body>
 </html>
