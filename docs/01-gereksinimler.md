@@ -48,40 +48,10 @@ amaçlar.
 
 ## 1.4 Kullanım Senaryoları
 
-```mermaid
-flowchart LR
-    subgraph Aktörler
-        A([👑 Ev Sahibi])
-        M([👪 Aile Üyesi])
-        G([🧳 Misafir])
-        S([📡 Sensör])
-        Z([⏰ Zamanlayıcı])
-    end
-    subgraph Sistem["Akıllı Ev Sistemi"]
-        UC1(UC-01 Cihaz kontrol et)
-        UC2(UC-02 İşlemi geri al / yinele)
-        UC3(UC-03 Sahne uygula)
-        UC4(UC-04 Sahne oluştur / kopyala)
-        UC5(UC-05 Otomasyon kuralı tanımla)
-        UC6(UC-06 Alarmı kur / kapat)
-        UC7(UC-07 Enerji modunu değiştir)
-        UC8(UC-08 Enerji raporu görüntüle)
-        UC9(UC-09 Cihaz / oda ekle)
-        UC10(UC-10 Kullanıcı yönet)
-        UC11(UC-11 Sensör verisi bildir)
-        UC12(UC-12 Kuralı tetikle)
-        UC13(UC-13 Bildirim al)
-    end
-    G --> UC1 & UC3 & UC8
-    M --> UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC13
-    A --> UC9 & UC10
-    A -. kalıtım .-> M
-    M -. kalıtım .-> G
-    S --> UC11
-    Z --> UC12
-    UC11 -. include .-> UC12
-    UC12 -. extend .-> UC13
-```
+![Use Case diyagramı](uml/use-case.png)
+
+UML notasyonundaki diyagram ve «include» / «extend» ilişkilerinin açıklaması:
+[4.0 Kullanım Senaryosu Diyagramı](04-uml.md#40-kullanım-senaryosu-use-case-diyagramı).
 
 ### UC-01 Cihaz Kontrol Et
 
