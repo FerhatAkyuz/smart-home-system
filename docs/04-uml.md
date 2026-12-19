@@ -1,7 +1,61 @@
 # 4. UML Diyagramları
 
-Tüm diyagramlar [Mermaid](https://mermaid.js.org/) ile yazılmıştır ve
+4.1–4.8 arasındaki ayrıntılı diyagramlar [Mermaid](https://mermaid.js.org/) ile yazılmıştır ve
 GitHub üzerinde doğrudan görüntülenir.
+
+4.0'daki Use Case diyagramı ve dört sınıf diyagramı ise UML notasyonuna tam
+uyacak şekilde (çöp adam aktörler, sistem sınırı, çokluklar, ilişki uçları)
+`docs/uml/src/` altındaki betiklerle **koddaki gerçek adlardan** üretilir:
+`python docs/uml/src/use_case.py`, `python docs/uml/src/sinif_1.py` …
+
+## 4.0 Kullanım Senaryosu (Use Case) Diyagramı
+
+![Use Case diyagramı](uml/use-case.png)
+
+| Öğe | Diyagramda |
+|---|---|
+| **Sistem sınırı** | "Akıllı Ev Sistemi" dikdörtgeni; içindekiler sistemin sorumluluğundadır |
+| **Birincil aktörler** (solda) | Misafir (`guest`), Aile Üyesi (`member`), Ev Sahibi (`admin`) |
+| **Aktör kalıtımı** | Aile Üyesi ──▷ Misafir, Ev Sahibi ──▷ Aile Üyesi: alt aktör üst aktörün tüm senaryolarını devralır (yetki matrisiyle birebir) |
+| **İkincil / sistem aktörleri** (sağda) | Sensör (simülatör), Zamanlayıcı (saat olayı), Bildirim sağlayıcıları |
+| **«include»** (zorunlu alt senaryo) | Cihaz kontrol et → Kimlik ve yetki doğrula; Alarmı kur/kapat → PIN doğrula; Sensör verisi bildir → Kuralları değerlendir; Alarmı tetikle → Bildirim gönder |
+| **«extend»** (koşullu genişletme, koşul `{}` içinde) | Alarmı otomatik kur ⇢ Evde/dışarıda bildir `{son kişi çıktıysa}`; Alarmı tetikle ⇢ Sensör verisi bildir `{alarm kurulu}`; Bildirim gönder ⇢ Kuralları değerlendir `{notify eylemi}` |
+
+Okunabilirlik için «include» Kimlik ve yetki doğrula ilişkisi iki senaryo
+için çizilmiştir; kodda **tüm** aktör senaryoları `AuthorizationProxy`
+üzerinden bu adımı dahil eder.
+
+## 4.0.1 Sınıf Diyagramları (çokluklu, sunum sürümü)
+
+Her diyagram 6–12 sınıflık bir alt sistemi gösterir. Nitelikler ve metotlar
+görünürlük işaretleriyle (`+` public, `-` private, `#` protected), soyut
+sınıflar ve soyut metotlar *italik*, kalıp (stereotype) adları `«…»` ile
+yazılmıştır.
+
+| Gösterim | Anlam | Örnek |
+|---|---|---|
+| ───▷ | Kalıtım (genelleme) | `Light` ──▷ `Device` |
+| ┄┄┄▷ | Arayüz gerçekleme | `SQLiteDeviceRepository` ┄▷ `DeviceRepository` |
+| ◆─── | Bileşim (parça bütünsüz yaşamaz) | `SecuritySystem` ◆ `1`—`1` `SecurityState` |
+| ◇─── | Toplama (parça bağımsız yaşar) | `Zone` ◇ `1`—`0..*` `HomeComponent` |
+| ───> | Yönlü ilişki (gezinilebilirlik) | `AuthorizationProxy` `1`—`1` → `SmartHomeFacade` |
+| ┄┄┄> | Bağımlılık («üretir», «yayınlar») | `Device` ┄> `DomainEvent` |
+
+### Ev ve cihaz modeli (Composite, Template Method, Value Object)
+
+![Sınıf diyagramı 1](uml/sinif-1.png)
+
+### Güvenlik durum makinesi, kullanıcılar ve varlık (State)
+
+![Sınıf diyagramı 2](uml/sinif-2.png)
+
+### Bir isteğin yolu: Proxy → Facade → Command → Repository
+
+![Sınıf diyagramı 3](uml/sinif-3.png)
+
+### Otomasyon, enerji ve bildirim (Interpreter, Specification, Strategy, CoR)
+
+![Sınıf diyagramı 4](uml/sinif-4.png)
 
 ## 4.1 Sınıf Diyagramı — Domain Katmanı
 
