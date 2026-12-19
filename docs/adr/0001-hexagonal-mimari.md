@@ -23,6 +23,11 @@ Kodu dört pakete ayırıyoruz: `domain`, `application`, `infrastructure`,
   genellikle ORM/framework tiplerine bağımlı hale gelir.
 * **Framework merkezli (FastAPI + SQLAlchemy modelleri her yerde):** Hızlı
   başlangıç, ancak domain mantığı framework'e sızar ve birim test zorlaşır.
+* **Mikroservisler (cihaz, kural, güvenlik ayrı servisler):** Bağımsız
+  ölçeklenme sağlar; ancak tek bir ev sunucusunda çalışan sistem için ağ
+  çağrıları, dağıtık hata yönetimi, servisler arası tutarlılık ve işletim
+  yükü getirir. Hexagonal yapı, gerekirse bir alt sistemi (ör. kural motoru)
+  port sınırından ayırıp servise dönüştürmeye zaten izin verir (YAGNI).
 
 ## Sonuçlar
 

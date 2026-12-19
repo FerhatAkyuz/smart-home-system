@@ -26,7 +26,7 @@ bildirin. Bildirimde şunlar yardımcı olur:
 |---|---|---|---|
 | Erişim anahtarları | Veritabanı sızıntısı | Yalnızca SHA-256 özeti saklanır; süre sonu, yenileme, iptal | ADR-0016 |
 | Kimlik doğrulama | Kaba kuvvet | IP başına hız sınırı (429) | ADR-0009 |
-| Alarm | PIN tahmini | Art arda 5 hatada kilit, yalnızca yönetici açar | `domain/security.py` |
+| Alarm | PIN tahmini | Art arda 3 hatalı PIN'de kilit (`MAX_FAILED_ATTEMPTS = 3`), yalnızca yönetici açar | `domain/security.py` |
 | Alarm | Konum sahteleme ile susturma | Otomasyon çalan alarmı (PENDING/TRIGGERED) kapatamaz | ADR-0018 |
 | Yetki | Yetki atlatma | Tüm API çağrıları Protection Proxy'den geçer | `application/access/proxy.py` |
 | İz | İnkâr / iz silme | Ayrı tabloda kalıcı denetim kaydı, yetkisiz denemeler dahil | ADR-0022 |
