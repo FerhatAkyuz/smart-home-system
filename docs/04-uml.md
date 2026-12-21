@@ -1,12 +1,10 @@
 # 4. UML Diyagramları
 
-4.1–4.8 arasındaki ayrıntılı diyagramlar [Mermaid](https://mermaid.js.org/) ile yazılmıştır ve
-GitHub üzerinde doğrudan görüntülenir.
-
-4.0'daki Use Case diyagramı ve dört sınıf diyagramı ise UML notasyonuna tam
-uyacak şekilde (çöp adam aktörler, sistem sınırı, çokluklar, ilişki uçları)
-`docs/uml/src/` altındaki betiklerle **koddaki gerçek adlardan** üretilir:
-`python docs/uml/src/use_case.py`, `python docs/uml/src/sinif_1.py` …
+Use Case, sınıf, sıralama, aktivite, bileşen, dağıtım, durum makinesi ve
+paket diyagramları UML 2 notasyonuna uyacak şekilde `docs/uml/src/` altındaki
+betiklerle **koddaki gerçek adlardan** üretilir (SVG + PNG). 4.1–4.3'teki
+ayrıntılı sınıf diyagramları [Mermaid](https://mermaid.js.org/) ile yazılmıştır
+ve GitHub üzerinde doğrudan görüntülenir.
 
 ## 4.0 Kullanım Senaryosu (Use Case) Diyagramı
 
@@ -321,165 +319,67 @@ classDiagram
     NotificationHandler --> NotificationChannel
 ```
 
-## 4.4 Sıralama Diyagramı — İzinsiz Giriş Alarmı
+## 4.4 Sıralama Diyagramı — Alarmı Kur ve İzinsiz Giriş
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor M as Aile Üyesi
-    participant F as Facade
-    participant SS as SecurityService
-    participant SM as SecuritySystem
-    participant S as ArmedAwayState
-    participant BUS as EventBus
-    participant RE as RuleEngine
-    participant SC as SceneService
-    participant NS as NotificationService
-    participant SMS as SMS Kanalı
-    participant SIM as Simülatör
+![Sıralama diyagramı: alarm](uml/sira-alarm.png)
 
-    M->>F: arm_security("away", "1234")
-    F->>SS: arm("away", pin)
-    SS->>SM: arm_away(pin)
-    SM->>SM: _verify(pin) ✓
-    SM->>S: (geçiş) ArmedAwayState
-    SS->>BUS: SecurityModeChanged(disarmed→armed_away)
-    BUS->>NS: "Alarm sistemi kurulu" (INFO → yalnızca inbox)
-
-    SIM->>BUS: SensorReported(motion-salon, motion=True)
-    BUS->>SS: _on_sensor
-    SS->>SM: handle_sensor("motion_sensor", True)
-    SM->>S: on_sensor(...)
-    S->>SM: _trigger("izinsiz giriş")
-    SS->>BUS: SecurityModeChanged(→triggered), AlarmTriggered
-    BUS->>RE: AlarmTriggered → kural "Alarm → Panik sahnesi"
-    RE->>SC: activate("panic")
-    SC-->>BUS: DeviceStateChanged × N (tüm ışıklar, kamera kaydı)
-    BUS->>NS: AlarmTriggered (CRITICAL)
-    NS->>SMS: send("🚨 ALARM", ...)
-```
+Yaşam çizgileri (`:Sınıf`), etkinlik çubukları, eşzamanlı (dolu uç) /
+eşzamansız (açık uç) / dönüş (kesikli) mesajlar ve birleşik parçalar
+(`alt` PIN doğru/hatalı, `opt` giriş gecikmesi doldu, `par` kural motoru ile
+bildirim servisi aynı olayı paralel işler) UML 2 notasyonundadır.
 
 ## 4.5 Sıralama Diyagramı — Sahne Uygula ve Geri Al
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Kullanıcı
-    participant F as Facade
-    participant SS as SceneService
-    participant B as SceneBuilder
-    participant I as CommandInvoker
-    participant MC as MacroCommand
-    participant C as SetAttributeCommand
+![Sıralama diyagramı: sahne ve geri al](uml/sira-sahne.png)
 
-    U->>F: create_scene("Film Gecesi", actions)
-    F->>SS: builder(name)
-    SS-->>F: SceneBuilder
-    F->>B: .icon().set()...build()
-    B->>B: doğrula (cihaz var mı, yazılabilir mi, aralık)
-    B-->>F: Scene
-    F->>SS: save(scene)
-
-    U->>F: activate_scene(id)
-    F->>SS: activate(id)
-    SS->>MC: new MacroCommand([C1, C2, C3], best_effort)
-    SS->>I: execute(MC)
-    loop her alt komut
-        MC->>C: execute() (önceki değer saklanır)
-    end
-    I->>I: undo yığınına ekle
-
-    U->>F: undo()
-    F->>I: undo()
-    I->>MC: undo()
-    loop ters sırada
-        MC->>C: undo()
-    end
-```
+`MacroCommand` ve `SetAttributeCommand` nesneleri `«create»` mesajıyla
+yaratıldıkları anda başlar. `loop` her alt komut için, `alt` geri alma
+çakışması (`UndoConflictError`, HTTP 409) için kullanılmıştır.
 
 ## 4.6 Aktivite Diyagramı — Kural Motoru
 
-```mermaid
-flowchart TD
-    A([Olay yayınlandı]) --> B{RuleFired mı?}
-    B -- Evet --> Z([Yok say])
-    B -- Hayır --> C[Tüm kuralları al]
-    C --> D{Sıradaki kural}
-    D -- Kalmadı --> Y([Bitti])
-    D --> E{Etkin mi?}
-    E -- Hayır --> D
-    E -- Evet --> F{Tetikleyici eşleşiyor mu?}
-    F -- Hayır --> D
-    F -- Evet --> G{Bekleme süresinde mi?}
-    G -- Evet --> D
-    G -- Hayır --> H[RuleContext oluştur:<br/>olay, cihaz durumu, güvenlik modu, saat]
-    H --> I{Koşul ağacı sağlanıyor mu?}
-    I -- Hayır --> D
-    I -- Evet --> J[last_fired_at, fire_count güncelle]
-    J --> K[Eylemleri sırayla çalıştır]
-    K --> L{Eylem hata verdi mi?}
-    L -- Evet --> M[Hatayı günlüğe yaz, devam et]
-    L -- Hayır --> N
-    M --> N[RuleFired yayınla]
-    N --> D
-```
+![Aktivite diyagramı: kural motoru](uml/aktivite-kural.png)
+
+Üç kulvar (EventBus, RuleEngine, ActionExecutor · Scheduler); karar ve
+birleşim düğümleri, koruma koşulları `[ ]`, akış sonu (⊗), etkinlik sonu ve
+eylem listesi için `«iterative»` genişleme bölgesi.
 
 ## 4.7 Bileşen Diyagramı
 
-```mermaid
-flowchart LR
-    subgraph Sunum
-        WEB["web/static<br/>«SPA»"]
-        API["api<br/>«FastAPI»"]
-    end
-    subgraph Uygulama
-        FAC["facade"]
-        ACC["access"]
-        CMD["commands"]
-        SCN["scenes"]
-        AUT["automation"]
-        ENR["energy"]
-        SEC["security"]
-        NTF["notifications"]
-        BUS["event_bus"]
-        PRT(["ports"])
-    end
-    subgraph Domain
-        DOM["devices · home · security · users · events"]
-    end
-    subgraph Altyapı
-        PER["persistence"]
-        VEN["vendors"]
-        FAC2["factory"]
-        SIM["simulation"]
-        CH["channels"]
-        CON["container"]
-    end
-    WEB -- REST/WS --> API --> ACC --> FAC
-    FAC --> CMD & SCN & AUT & ENR & SEC & NTF
-    CMD & SCN & AUT & ENR & SEC & NTF --> BUS
-    Uygulama --> DOM
-    PER & CH & FAC2 -. uygular .-> PRT
-    VEN --> DOM
-    CON --> FAC
-```
+![Bileşen diyagramı](uml/bilesen.png)
+
+Top-soket (ball-and-socket) gösterimiyle hangi bileşenin hangi arayüzü
+**sağladığı** ve hangisine **gerek duyduğu** görülür. Uygulama çekirdeği
+yalnızca `application/ports.py` arayüzlerine bağımlıdır (Dependency Inversion).
 
 ## 4.8 Dağıtım Diyagramı
 
-```mermaid
-flowchart LR
-    subgraph Client["İstemci Cihazı"]
-        BR["Tarayıcı<br/>(Chrome / Safari / mobil)"]
-    end
-    subgraph Host["Ev Sunucusu (Raspberry Pi / PC / Docker)"]
-        subgraph Container["Docker konteyneri: smarthome"]
-            UV["uvicorn (ASGI)"]
-            APP["smarthome uygulaması"]
-            SIMU["Simülatör (asyncio görevi)"]
-        end
-        VOL[("Volume: /data/home.db")]
-    end
-    BR -- "HTTP :8000 / WebSocket" --> UV --> APP
-    APP --- SIMU
-    APP -- SQLite --> VOL
+![Dağıtım diyagramı](uml/dagitim.png)
+
+Düğümler (`«device»`), iç içe çalışma ortamları (`«executionEnvironment»`:
+Docker → Python/uvicorn), yapıtlar (`«artifact»`) ve iletişim yolları.
+
+## 4.9 Durum Makinesi Diyagramı — Güvenlik Sistemi
+
+![Durum makinesi diyagramı](uml/durum-guvenlik.png)
+
+`SecuritySystem` ve altı `SecurityState` alt sınıfı (State deseni). Geçişler
+`olay [koruma] / eylem` biçimindedir; `Etkin` bileşik durumundan tek bir
+`disarm(pin) [PIN doğru]` geçişi DISARMED'a döner. Zaman aşımlı durumlar
+(ARMING 30 sn, PENDING 20 sn) `entry` / `do` iç etkinlikleriyle gösterilmiştir.
+
+## 4.10 Paket Diyagramı — Katmanlar
+
+![Paket diyagramı](uml/paket.png)
+
+Oklardaki sayılar koddan ölçülmüş `from smarthome.<paket>` içe aktarma
+sayılarıdır. Tüm bağımlılıklar içe (domain'e) doğrudur.
+
+## Diyagramları yeniden üretmek
+
+```bash
+pip install playwright && playwright install chromium
+cd docs/uml/src
+for f in use_case sinif_1 sinif_2 sinif_3 sinif_4 sira_alarm sira_sahne \
+         aktivite_kural bilesen dagitim durum_guvenlik paket; do python $f.py; done
 ```
